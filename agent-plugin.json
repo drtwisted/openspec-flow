@@ -1,0 +1,27 @@
+{
+  "name": "openspec-flow",
+  "displayName": "OpenSpec Flow",
+  "version": "0.1.0",
+  "description": "Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skills.",
+  "author": {
+    "name": "OpenSpec Flow Maintainers"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/drtwisted/openspec-flow",
+  "repository": "https://github.com/drtwisted/openspec-flow",
+  "keywords": [
+    "openspec",
+    "agent-skills",
+    "wave-planning",
+    "decision-tracking"
+  ],
+  "targets": [
+    "claude-code",
+    "opencode",
+    "codex",
+    "antigravity"
+  ],
+  "capabilities": [
+    "skills"
+  ]
+}
