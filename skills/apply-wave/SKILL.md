@@ -1,5 +1,5 @@
 ---
-name: executing-wave-phases
+name: apply-wave
 description: >-
   Use when implementing, verifying, archiving, or wrapping up any wave phase
   OpenSpec change (wave-N-phase-M-*), or when tempted to skip independent
@@ -7,7 +7,7 @@ description: >-
   non-simple changes.
 ---
 
-# Executing Wave Phases
+# Apply Wave
 
 ## Overview
 
@@ -48,7 +48,7 @@ Step 0: If planning incomplete -> Explore Gate [Auto-proceed if parent wave sett
 
 ## Decision Tracking Policy (Mandatory Across All Steps)
 
-Every substantive decision—both **`attended`** (`actor: human` or `joint`) and **`unattended`** (`actor: agent`)—MUST be recorded using the bundled zero-dependency Python 3 utility (`python3 scripts/decisions.py`) located beside this skill (`<skill-dir>/scripts/decisions.py`, e.g., `skills/executing-wave-phases/scripts/decisions.py`, `.agents/skills/executing-wave-phases/scripts/decisions.py`, or the active global skill install path).
+Every substantive decision—both **`attended`** (`actor: human` or `joint`) and **`unattended`** (`actor: agent`)—MUST be recorded using the bundled zero-dependency Python 3 utility (`python3 scripts/decisions.py`) located beside this skill (`<skill-dir>/scripts/decisions.py`, e.g., `skills/apply-wave/scripts/decisions.py`, `.agents/skills/apply-wave/scripts/decisions.py`, or the active global skill install path).
 
 Let `DECISIONS_CLI="python3 <skill-dir>/scripts/decisions.py"` in the commands below (auto-discovers the nearest `openspec/` root; pass `--openspec-dir <path>` if needed).
 
@@ -65,7 +65,7 @@ Let `DECISIONS_CLI="python3 <skill-dir>/scripts/decisions.py"` in the commands b
 
 ## Step 0: Resolve Phase & Complete Missing Planning Artifacts
 
-1. Identify the target phase change (`wave-<W>-phase-<P>-<slug>`) and its parent wave change (`wave-<W>-<slug>`). If the parent wave has not yet been investigated and decomposed into `wave-<W>-phase-*` handoffs, run **REQUIRED PRECEDING SKILL:** `planning-epic-waves` first. Confirm any `Depends on:` prerequisite phases in `openspec/changes/<parent-wave>/tasks.md` are `[x]`.
+1. Identify the target phase change (`wave-<W>-phase-<P>-<slug>`) and its parent wave change (`wave-<W>-<slug>`). If the parent wave has not yet been investigated and decomposed into `wave-<W>-phase-*` handoffs, run **REQUIRED PRECEDING SKILL:** `plan-waves` first. Confirm any `Depends on:` prerequisite phases in `openspec/changes/<parent-wave>/tasks.md` are `[x]`.
 2. Check baseline workspace and planning status:
    ```bash
    git status --short

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for skills/executing-wave-phases/scripts/decisions.py."""
+"""Unit tests for skills/apply-wave/scripts/decisions.py."""
 
 from __future__ import annotations
 

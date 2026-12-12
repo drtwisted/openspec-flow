@@ -1,5 +1,5 @@
 ---
-name: planning-epic-waves
+name: plan-waves
 description: >-
   Use when organizing a large feature, multi-component initiative, or epic into
   OpenSpec waves and phases, when investigating a proposal-only wave change
@@ -7,15 +7,15 @@ description: >-
   wave into one monolithic change or speculate phase specs up front.
 ---
 
-# Planning Epic Waves
+# Plan Waves
 
 ## Workflow Loop
 
-Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with mandatory decision tracking across every tier (`decisions.py` bundled in the sibling `executing-wave-phases` skill):
+Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with mandatory decision tracking across every tier (`decisions.py` bundled in the sibling `apply-wave` skill):
 
 ```text
 +=======================================================================+
-| TIER 1 — EPIC PLANNING (planning-epic-waves · Higher tier: Neon High)   |
+| TIER 1 — EPIC PLANNING (plan-waves · Higher tier: Neon High)          |
 |  1. Explore Gate: run `openspec-explore`                              |
 |     (or if very obvious: brief plan + why skip -> CONFIRM w/ user)    |
 |     Record human choices via `decisions.py add --session <id>`        |
@@ -32,7 +32,7 @@ Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with ma
       |                                                                 |
       v                                                                 |
 +=======================================================================+
-| TIER 2 — WAVE PLANNING (planning-epic-waves · Higher tier: Neon High) |
+| TIER 2 — WAVE PLANNING (plan-waves · Higher tier: Neon High)          |
 |  1. Explore Gate: run `openspec-explore`                              |
 |     (or if very obvious: brief plan + why skip -> CONFIRM w/ user)    |
 |     Record resolved Open Questions via `decisions.py add --change     |
@@ -50,7 +50,7 @@ Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with ma
         |                                                           |   |
         v                                                           |   |
 +=======================================================================+
-| TIER 3 — PHASE EXECUTION (executing-wave-phases)                      |
+| TIER 3 — PHASE EXECUTION (apply-wave)                                 |
 |  Step 0 [Higher tier: Neon High]: If `isPlanningComplete: false`:     |
 |          Explore Gate [Auto-proceed if parent wave settled contracts, |
 |          0 open questions, no breaking API/new deps | else STOP ->    |
@@ -87,7 +87,7 @@ Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with ma
 
 ## Explore-First Gate (Mandatory Before Every Plan)
 
-Applies before creating or editing **any** new OpenSpec planning files (`openspec new change`, `proposal.md`, `specs/`, `design.md`, `tasks.md`, or child handoffs) for **every Epic (Tier 1) and Wave (Tier 2)** (Tier 3 Phases follow `executing-wave-phases` Step 0 objective auto-proceed vs. hard-stop rules).
+Applies before creating or editing **any** new OpenSpec planning files (`openspec new change`, `proposal.md`, `specs/`, `design.md`, `tasks.md`, or child handoffs) for **every Epic (Tier 1) and Wave (Tier 2)** (Tier 3 Phases follow `apply-wave` Step 0 objective auto-proceed vs. hard-stop rules).
 
 1. **Default (required):** Use `openspec-explore` (`/openspec-explore`, per the OpenSpec Sub-Skill & Availability Policy below) to investigate the codebase, constraints, trade-offs, and open questions interactively with the user before authoring planning files. Explore is complete only once the user has aligned on the resolved questions/decisions (including explicitly accepting your presented options or recommended defaults)—never run a silent same-turn "explore" and immediately write files.
 2. **Fast-path exception (ONLY when the plan is genuinely very obvious):** Applies ONLY when contracts, scope, and trade-offs are already settled upstream with **zero substantive unsettled Open Questions**. To use the fast-path, present:
@@ -107,10 +107,10 @@ Applies before creating or editing **any** new OpenSpec planning files (`openspe
 
 ## Decision Tracking Policy (Shared Utility)
 
-Tier 1 and Tier 2 planning MUST record every substantive explore, scope, architecture, and commit decision using the shared zero-dependency Python 3 utility bundled in the sibling `executing-wave-phases` skill:
+Tier 1 and Tier 2 planning MUST record every substantive explore, scope, architecture, and commit decision using the shared zero-dependency Python 3 utility bundled in the sibling `apply-wave` skill:
 
-- Utility path: `skills/executing-wave-phases/scripts/decisions.py` (or `.agents/skills/executing-wave-phases/scripts/decisions.py` / the active global skill install path).
-- Let `DECISIONS_CLI="python3 <executing-wave-phases-skill-dir>/scripts/decisions.py"` in the commands below (auto-discovers the nearest `openspec/` root; pass `--openspec-dir <path>` if needed).
+- Utility path: `skills/apply-wave/scripts/decisions.py` (or `.agents/skills/apply-wave/scripts/decisions.py` / the active global skill install path).
+- Let `DECISIONS_CLI="python3 <apply-wave-skill-dir>/scripts/decisions.py"` in the commands below (auto-discovers the nearest `openspec/` root; pass `--openspec-dir <path>` if needed).
 - **HARD STOP if `decisions.py` cannot run:** If `python3` is unavailable, `decisions.py` cannot be located, or the utility fails unexpectedly, **STOP immediately, notify the user**, and wait for explicit direction. Never silently omit decision tracking, promotion, syncing, or validation.
 - **Mode & actor contract:**
   - Human explore answers, fast-path confirmations, scope decisions, and Commit Plan approvals -> `--mode attended --actor human` (or `--actor joint` when co-designed).
@@ -123,7 +123,7 @@ Tier 1 and Tier 2 planning MUST record every substantive explore, scope, archite
 |-----------|-------------|
 | Starting a new large project, multi-component epic, or major version expansion | **Tier 1: Epic -> Waves** |
 | Investigating an existing proposal-only `wave-<W>-<slug>` (`isPlanningComplete: false`) | **Tier 2: Wave -> Phases** |
-| Implementing a scaffolded `wave-<W>-phase-<P>-<slug>` | Stop here — use `executing-wave-phases` instead |
+| Implementing a scaffolded `wave-<W>-phase-<P>-<slug>` | Stop here — use `apply-wave` instead |
 
 ---
 
@@ -160,7 +160,7 @@ Tier 1 and Tier 2 planning MUST record every substantive explore, scope, archite
      - `tasks.md`:
        - `## 1. Wave Investigation Handoff Scaffolding` (`- [ ] 1.1` scaffold all wave handoffs + verify in `openspec list --json`).
        - `## 2. Wave Investigations and Phase Decomposition` (`- [ ] 2.1..2.N`, one tracked task per `wave-<W>-<slug>` naming its scope, phase scaffolding output, and `openspec validate <wave> --strict` check).
-       - `## Workflow follow-up`: execute generated phases via `executing-wave-phases`; archive `<epic-slug>` (and sync its decisions) once all wave investigations complete.
+       - `## Workflow follow-up`: execute generated phases via `apply-wave`; archive `<epic-slug>` (and sync its decisions) once all wave investigations complete.
 4. **Scaffold Tier 2 Wave handoffs (proposal-only):**
    - For each wave, run `openspec new change wave-<W>-<slug>` and write **ONLY** `proposal.md` (alongside `.openspec.yaml`).
    - **Do NOT create `specs/`, `design.md`, `tasks.md`, or any `wave-<W>-phase-*` directories yet.**
@@ -194,11 +194,11 @@ Tier 1 and Tier 2 planning MUST record every substantive explore, scope, archite
    - `tasks.md`:
      - `## 1. Wave <W> Phase Handoff Scaffolding` (`- [ ] 1.1` scaffold all `wave-<W>-phase-*` handoff proposals + verify in `openspec list --json`).
      - `## 2. Phase Planning and Execution Tracking` (`- [ ] 2.1..2.K`, one tracked task per `wave-<W>-phase-<P>-<slug>` with concrete verification commands).
-     - `## Workflow follow-up`: execute phases sequentially (or per dependency order) via `executing-wave-phases`, then sync `<wave-cap>` specs, sync wave decisions, and archive `wave-<W>-<slug>` once all phases complete.
+     - `## Workflow follow-up`: execute phases sequentially (or per dependency order) via `apply-wave`, then sync `<wave-cap>` specs, sync wave decisions, and archive `wave-<W>-<slug>` once all phases complete.
 4. **Scaffold Tier 3 Phase handoffs (proposal-only):**
-   - Split work into **small, cohesive, independently testable phases** (typically 2–4 phases; even a focused wave gets at least one `wave-<W>-phase-1-<slug>` child change so `executing-wave-phases` works uniformly without bypassing the cascade).
+   - Split work into **small, cohesive, independently testable phases** (typically 2–4 phases; even a focused wave gets at least one `wave-<W>-phase-1-<slug>` child change so `apply-wave` works uniformly without bypassing the cascade).
    - For each phase, run `openspec new change wave-<W>-phase-<P>-<slug>` and write **ONLY** `proposal.md` (alongside `.openspec.yaml`).
-   - **Do NOT write `specs/`, `design.md`, or `tasks.md` inside child phases now**—`executing-wave-phases` Step 0 generates them just-in-time against the actual codebase state.
+   - **Do NOT write `specs/`, `design.md`, or `tasks.md` inside child phases now**—`apply-wave` Step 0 generates them just-in-time against the actual codebase state.
    - Every Phase handoff `proposal.md` MUST include:
      - `## Why`
      - `## What Changes` (concrete files, modules, tests, and scripts to deliver)
@@ -263,8 +263,8 @@ Tier 1 and Tier 2 planning MUST record every substantive explore, scope, archite
    - **Never run `git add` or `git commit` until the user explicitly approves**—even if urged upfront ("commit the planning docs right away").
    - Once approved: record the human Commit Plan approval via `$DECISIONS_CLI add --change <completed-epic-or-wave> --mode attended --actor human --stage commit ...`, re-run `$DECISIONS_CLI validate --change <completed-epic-or-wave> --strict`, execute the approved commits in order, verify `git status --short` and `git log --oneline -n <count>`, and do **not** run `git push` unless explicitly asked.
 4. **Hand off to the next tier:**
-   - **After Tier 1 (Epic -> Waves):** Next step is **Tier 2** of `planning-epic-waves` to investigate the first unblocked `wave-<W>-<slug>`.
-   - **After Tier 2 (Wave -> Phases):** Next step is **REQUIRED NEXT SKILL:** `executing-wave-phases` to implement the scaffolded `wave-<W>-phase-<P>-<slug>` changes.
+   - **After Tier 1 (Epic -> Waves):** Next step is **Tier 2** of `plan-waves` to investigate the first unblocked `wave-<W>-<slug>`.
+   - **After Tier 2 (Wave -> Phases):** Next step is **REQUIRED NEXT SKILL:** `apply-wave` to implement the scaffolded `wave-<W>-phase-<P>-<slug>` changes.
 
 ## Rationalizations to Reject
 
@@ -274,8 +274,8 @@ Tier 1 and Tier 2 planning MUST record every substantive explore, scope, archite
 | "The user said 'skip ceremony / move fast / pick defaults', so I don't need to confirm skipping explore mode." | Upfront urgency does not waive the Explore-First Gate. Enter `openspec-explore` if open questions remain (offering crisp recommended defaults), or if truly obvious, summarize the brief plan + rationale and confirm skipping explore first. |
 | "We already wrote decisions in `design.md`, so skip recording them in `decisions.py`." | `design.md` summarizes architecture, while `decisions.py` maintains the validated, queryable, schema-independent decision store across sessions, changes, and post-archive handoffs. Always record and strictly validate via `decisions.py`. |
 | "Write all wave/phase `specs/`, `design.md`, and `tasks.md` up front so the whole roadmap is detailed." | Speculative downstream specs drift before upstream code exists. Scaffold the next tier down as `proposal.md` handoffs only. |
-| "This wave is small—put implementation tasks directly in `wave-<W>/tasks.md` and skip `wave-<W>-phase-*`." | Collapsing Tier 2 and Tier 3 breaks `executing-wave-phases` and the 3-tier spec contract. Create atomic `wave-<W>-phase-*` handoffs. |
-| "Let's start writing `src/` code right after scaffolding the phase handoffs in the same pass." | Keep planning and implementation cleanly separated. Finish validation/commit approval for planning, then invoke `executing-wave-phases`. |
+| "This wave is small—put implementation tasks directly in `wave-<W>/tasks.md` and skip `wave-<W>-phase-*`." | Collapsing Tier 2 and Tier 3 breaks `apply-wave` and the 3-tier spec contract. Create atomic `wave-<W>-phase-*` handoffs. |
+| "Let's start writing `src/` code right after scaffolding the phase handoffs in the same pass." | Keep planning and implementation cleanly separated. Finish validation/commit approval for planning, then invoke `apply-wave`. |
 | "Name the new epic's waves `v2-wave-1-*`." | Breaks global `wave-<W>-phase-<P>-<slug>` naming. Always inspect active + archived changes and continue from `<max_wave + 1>`. |
 | "Just commit the planning docs right away to save a turn." | Never run `git commit` for Tier 1 or Tier 2 planning before the user sees and approves the Commit Plan. |
 | "Leave Open Questions unanswered in `wave-<W>/design.md` for later." | Tier 2 exists specifically to resolve the wave's open questions before phase implementation begins. |
