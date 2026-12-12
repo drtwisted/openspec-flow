@@ -7,8 +7,8 @@ Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skil
 
 ## Included Skills
 
-- **`planning-epic-waves`** ([skills/planning-epic-waves/SKILL.md](skills/planning-epic-waves/SKILL.md)): 3-tier just-in-time OpenSpec cascade for organizing epics into waves and waves into atomic phase handoffs behind an Explore-First Gate.
-- **`executing-wave-phases`** ([skills/executing-wave-phases/SKILL.md](skills/executing-wave-phases/SKILL.md)): Autonomous wave phase execution with objective auto-proceed/hard-stop gates, independent verification, spec/decision syncing, and bundled zero-dependency Python 3 decision CLI (`python3 skills/executing-wave-phases/scripts/decisions.py`).
+- **`plan-waves`** ([skills/plan-waves/SKILL.md](skills/plan-waves/SKILL.md)): 3-tier just-in-time OpenSpec cascade for organizing epics into waves and waves into atomic phase handoffs behind an Explore-First Gate.
+- **`apply-wave`** ([skills/apply-wave/SKILL.md](skills/apply-wave/SKILL.md)): Autonomous wave phase execution with objective auto-proceed/hard-stop gates, independent verification, spec/decision syncing, and bundled zero-dependency Python 3 decision CLI (`python3 skills/apply-wave/scripts/decisions.py`).
 
 ## Maintenance
 
@@ -18,5 +18,5 @@ Edit `agent-plugin.json` or shared files under `skills/`, then sync, validate, a
 python3 scripts/sync_plugin.py --root .
 python3 scripts/validate_plugin.py --root . --strict
 python3 scripts/package_codex.py --root . --check
-python3 -m unittest discover -s skills/executing-wave-phases/scripts -p 'test_*.py' -v
+python3 -m unittest discover -s skills/apply-wave/scripts -p 'test_*.py' -v
 ```
