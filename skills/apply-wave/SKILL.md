@@ -21,7 +21,7 @@ Step 0: If planning incomplete -> Explore Gate [Auto-proceed if parent wave sett
   -> Step 1: Delegate `openspec apply` to lower-tier `self` subagent(s) (Hydrogen High; Mid for trivial tasks) + record substantive micro-decisions — no git commits
   -> Step 2: Independent higher-tier `self` verifier (Neon High) — runs `decisions.py validate --change <phase> --strict` + audits decisions — loop until `VERDICT: PASS` with 0 gaps (escalate fixes to higher tier after 2 failed lower-tier attempts)
   -> Step 3: Sync specs & archive phase + `decisions.py sync --change <phase>` + update parent wave (and archive/sync parent if final phase) + `decisions.py validate --all --strict`
-  -> Step 4: Commit Gate [Auto-commit local-only if simple footprint & clean tree | else STOP -> formatted Commit Plan + unattended digest -> CONFIRM] -> `decisions.py add` (`commit`) -> execute commits -> print executed Commit Plan + `decisions.py summary --change <phase> --mode unattended --markdown`
+  -> Step 4: Commit Gate [Auto-commit local-only if simple footprint & clean tree -> `decisions.py add` (`commit`) -> execute commits -> print executed Commit Plan (w/ SHAs) + `decisions.py summary --change <phase> --mode unattended --markdown` | else STOP -> formatted Commit Plan + unattended digest -> CONFIRM -> `decisions.py add` (`commit`) -> execute commits -> concise SHA/subject + clean status confirmation (no reprint)]
 ```
 
 ## Model Tier Policy
@@ -261,15 +261,17 @@ Enter Step 3 **only after** Step 2 returns `VERDICT: PASS`.
          --why "<user approval or requested adjustments>"
        $DECISIONS_CLI validate --change <phase> --strict
        ```
-4. **Execute commits and print final handoff with unattended digest:**
+4. **Execute commits and print branch-appropriate final handoff:**
    - Execute the ordered local-only Conventional Commits (ensuring the newly recorded Step 4 commit decision in `openspec/decisions/<phase>/` is included in the archive/decisions commit).
    - Verify `git status --short` is clean and inspect `git log --oneline -n <count>`.
-   - Generate the final unattended decisions digest:
-     ```bash
-     $DECISIONS_CLI summary --change <phase> --mode unattended --markdown
-     ```
-   - Print the executed Commit Plan (including commit SHAs) alongside the unattended decisions digest in the final handoff summary.
    - Do **not** run `git push` or create release tags unless explicitly asked.
+   - Branch final user-facing reporting by how Step 4.3 entered commit execution:
+     - **If auto-committed (unattended):** Generate the unattended decisions digest:
+       ```bash
+       $DECISIONS_CLI summary --change <phase> --mode unattended --markdown
+       ```
+       and print the executed Commit Plan (including commit SHAs) alongside the unattended decisions digest in the final handoff summary.
+     - **If user-approved after HARD STOP:** Do **not** re-run `$DECISIONS_CLI summary` and do **not** reprint the already-presented Commit Plan or unattended decisions digest. Output only a concise commit confirmation: executed commit SHAs and subjects, clean `git status` confirmation, and a brief delta note only if the user requested Commit Plan adjustments.
 
 ## Rationalizations to Reject
 
@@ -282,6 +284,7 @@ Enter Step 3 **only after** Step 2 returns `VERDICT: PASS`.
 | "The phase only added one dependency in `package.json`/`Cargo.toml`—auto-commit it anyway." | Manifests, lockfiles, CI, packaging/install scripts, agent/repo config, non-archive deletions, and dirty trees are mandatory Step 4 hard stops. Present the Commit Plan and wait for approval. |
 | "The user said 'wrap it up / commit everything', so I can skip Step 4 approval on a non-simple change." | Urgency never overrides a Step 4 hard-stop trigger. Only objectively simple footprints auto-commit; non-simple changes require explicit approval. |
 | "I'll commit implementation first, then archive in a second pass." | Step 3 (sync & archive) runs BEFORE Step 4 so the phase lands as one coherent Commit Plan. |
+| "I'll reprint the full Commit Plan and unattended digest after user approval so the final summary feels complete." | The user already reviewed both before approving, and `--mode unattended` cannot change during approval. Skip `decisions.py summary` and output only concise commit SHAs/subjects, clean `git status`, and any adjustment delta. |
 | "Only one minor gap remains; archive now and leave a TODO." | Zero gaps required before Step 3. Fix it and re-verify independently. |
 | "Proposal already lists every file; skip writing `specs/`, `design.md`, and `tasks.md`." | `openspec apply` and spec sync require complete validated planning artifacts (`isPlanningComplete: true`). |
 | "There's a small open question, but I'll guess and auto-proceed past Step 0." | Any unsettled open question, conflicting contract, new external dependency, or breaking API/scope change forces interactive `openspec-explore`. |

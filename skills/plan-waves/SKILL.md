@@ -69,10 +69,12 @@ Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with ma
 |  Step 3: Sync specs & archive Phase + `decisions.py sync --change     |
 |          <phase>` -> tick Wave `tasks.md` (if last Phase in Wave:     |
 |          validate, sync specs/decisions & archive Wave)               |
-|  Step 4: Commit Gate [Auto-commit local-only if simple footprint &    |
-|          clean tree | else STOP -> Commit Plan + unattended digest -> |
-|          CONFIRM] -> `decisions.py add` (`commit`) -> execute commits |
-|          -> print executed Commit Plan + `summary --mode unattended`  |
+|  Step 4: Commit Gate [Auto-commit if simple footprint & clean tree -> |
+|          `decisions.py add` (`commit`) -> execute commits -> print    |
+|          executed Commit Plan + `summary --mode unattended` | else    |
+|          STOP -> Commit Plan + unattended digest -> CONFIRM ->        |
+|          `decisions.py add` (`commit`) -> execute commits -> concise  |
+|          SHA/subject + clean status confirmation (no reprint)]        |
 +=======================================================================+
         |                                                           |   |
         +------------------- more Phases in Wave? ------------------+   |
@@ -262,6 +264,7 @@ Tier 1 and Tier 2 planning MUST record every substantive explore, scope, archite
      ```
    - **Never run `git add` or `git commit` until the user explicitly approves**—even if urged upfront ("commit the planning docs right away").
    - Once approved: record the human Commit Plan approval via `$DECISIONS_CLI add --change <completed-epic-or-wave> --mode attended --actor human --stage commit ...`, re-run `$DECISIONS_CLI validate --change <completed-epic-or-wave> --strict`, execute the approved commits in order, verify `git status --short` and `git log --oneline -n <count>`, and do **not** run `git push` unless explicitly asked.
+   - **Post-approval output guardrail:** Report only a concise commit confirmation (executed commit SHAs and subjects, clean working tree status, and a brief delta note only if the user requested adjustments)—do **not** reprint the already-approved Commit Plan.
 4. **Hand off to the next tier:**
    - **After Tier 1 (Epic -> Waves):** Next step is **Tier 2** of `plan-waves` to investigate the first unblocked `wave-<W>-<slug>`.
    - **After Tier 2 (Wave -> Phases):** Next step is **REQUIRED NEXT SKILL:** `apply-wave` to implement the scaffolded `wave-<W>-phase-<P>-<slug>` changes.
