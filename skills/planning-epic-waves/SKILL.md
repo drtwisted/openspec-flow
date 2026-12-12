@@ -11,7 +11,7 @@ description: >-
 
 ## Workflow Loop
 
-Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with mandatory decision tracking across every tier (`scripts/decisions.py` bundled in the sibling `executing-wave-phases` skill):
+Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with mandatory decision tracking across every tier (`decisions.py` bundled in the sibling `executing-wave-phases` skill):
 
 ```text
 +=======================================================================+

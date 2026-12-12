@@ -1,0 +1,4 @@
+interface:
+  display_name: "Planning Epic Waves"
+  short_description: "Organize large initiatives into OpenSpec epics, waves, and atomic phase handoffs behind an Explore-First Gate."
+  default_prompt: "Use $planning-epic-waves to plan this epic or investigate the next wave."

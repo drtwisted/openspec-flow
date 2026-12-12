@@ -48,7 +48,7 @@ Step 0: If planning incomplete -> Explore Gate [Auto-proceed if parent wave sett
 
 ## Decision Tracking Policy (Mandatory Across All Steps)
 
-Every substantive decision—both **`attended`** (`actor: human` or `joint`) and **`unattended`** (`actor: agent`)—MUST be recorded using the bundled zero-dependency Python 3 utility `scripts/decisions.py` located beside this skill (`<skill-dir>/scripts/decisions.py`, e.g., `skills/executing-wave-phases/scripts/decisions.py`, `.agents/skills/executing-wave-phases/scripts/decisions.py`, or the active global skill install path).
+Every substantive decision—both **`attended`** (`actor: human` or `joint`) and **`unattended`** (`actor: agent`)—MUST be recorded using the bundled zero-dependency Python 3 utility (`python3 scripts/decisions.py`) located beside this skill (`<skill-dir>/scripts/decisions.py`, e.g., `skills/executing-wave-phases/scripts/decisions.py`, `.agents/skills/executing-wave-phases/scripts/decisions.py`, or the active global skill install path).
 
 Let `DECISIONS_CLI="python3 <skill-dir>/scripts/decisions.py"` in the commands below (auto-discovers the nearest `openspec/` root; pass `--openspec-dir <path>` if needed).
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Executing Wave Phases"
+  short_description: "Execute OpenSpec wave phases with objective gates, independent verification, spec sync, and decision tracking."
+  default_prompt: "Use $executing-wave-phases to execute the next wave phase."
