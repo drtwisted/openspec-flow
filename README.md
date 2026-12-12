@@ -10,6 +10,67 @@ Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skil
 - **`plan-waves`** ([skills/plan-waves/SKILL.md](skills/plan-waves/SKILL.md)): 3-tier just-in-time OpenSpec cascade for organizing epics into waves and waves into atomic phase handoffs behind an Explore-First Gate.
 - **`apply-wave`** ([skills/apply-wave/SKILL.md](skills/apply-wave/SKILL.md)): Autonomous wave phase execution with objective auto-proceed/hard-stop gates, independent verification, spec/decision syncing, and bundled zero-dependency Python 3 decision CLI (`python3 skills/apply-wave/scripts/decisions.py`).
 
+## Prerequisites
+
+- **OpenSpec CLI (`openspec`)** installed and initialized in your target repository. Standard `openspec-*` skills are recommended; if they are unavailable, `apply-wave` automatically falls back to the `openspec` CLI.
+- **Python 3** (`python3`, stdlib only) for the bundled `decisions.py` CLI.
+
+## Installation
+
+### Antigravity CLI (`agy`)
+
+Install directly from GitHub:
+
+```bash
+agy plugin install https://github.com/drtwisted/openspec-flow.git
+```
+
+Or install from a local clone:
+
+```bash
+git clone https://github.com/drtwisted/openspec-flow.git
+agy plugin install ./openspec-flow
+```
+
+### Claude Code
+
+Load directly from a local clone for the current session:
+
+```bash
+git clone https://github.com/drtwisted/openspec-flow.git
+claude --plugin-dir ./openspec-flow
+```
+
+Alternatively, register this repository (`.claude-plugin/plugin.json` + `skills/`) via a Claude Code marketplace (`claude plugin marketplace` / `claude plugin install`), or copy `skills/plan-waves` and `skills/apply-wave` into `~/.claude/skills/` (or `.claude/skills/` in a workspace).
+
+### OpenCode (V1 / V2)
+
+Add the plugin to your `opencode.json` (`"plugin"` for V1, `"plugins"` for V2):
+
+```json
+{
+  "plugin": ["openspec-flow@git+https://github.com/drtwisted/openspec-flow.git"]
+}
+```
+
+Or point to a local clone directory containing `index.js`.
+
+### Codex
+
+Build a clean rootless Codex archive (`dist/openspec-flow-codex.zip`, or pass `--format tar.gz`):
+
+```bash
+git clone https://github.com/drtwisted/openspec-flow.git
+cd openspec-flow
+python3 scripts/package_codex.py --root . --format zip
+```
+
+Install the generated archive from `dist/`, or copy `skills/plan-waves` and `skills/apply-wave` into `~/.codex/skills/` (or `.codex/skills/`).
+
+### Manual / Other Harnesses
+
+For other Agent Skills-compatible tools, copy or symlink both `skills/plan-waves` and `skills/apply-wave` into your harness's skills directory (for example, `.agents/skills/`). Keep both folders side-by-side so `plan-waves` can invoke `apply-wave`'s bundled `scripts/decisions.py`.
+
 ## Maintenance
 
 Edit `agent-plugin.json` or shared files under `skills/`, then sync, validate, and verify packaging:
