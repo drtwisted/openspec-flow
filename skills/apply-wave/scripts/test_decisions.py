@@ -778,6 +778,68 @@ class DecisionsCliTestCase(unittest.TestCase):
         self.assertEqual(digest_json["count"], 1)
         self.assertEqual(digest_json["decisions"][0]["id"], "D-002")
 
+    def test_epic_scoped_wave_naming_lifecycle(self) -> None:
+        change_name = "epic-1-do-stuff-wave-1-phase-1-setup"
+        change_dir = self.openspec_dir / "changes" / change_name
+        change_dir.mkdir(parents=True)
+
+        # Add D-001 under the epic-scoped phase change
+        added = json.loads(
+            self.run_cli(
+                "add",
+                "--change",
+                change_name,
+                "--title",
+                "Adopt epic-scoped wave naming",
+                "--mode",
+                "attended",
+                "--actor",
+                "human",
+                "--stage",
+                "planning",
+                "--choice",
+                "Prefix waves and phases with epic-<E>-<short-name>",
+                "--why",
+                "Keeps all waves and phases grouped per epic",
+                "--json",
+            ).stdout
+        )
+        self.assertEqual(added["decision"]["id"], "D-001")
+        created_path = Path(added["decision"]["file"])
+        self.assertTrue(created_path.is_file())
+        self.assertEqual(created_path.parent, (change_dir / "decisions").resolve())
+
+        # List decisions for the epic-scoped change
+        listed = json.loads(
+            self.run_cli("list", "--change", change_name, "--json").stdout
+        )
+        self.assertEqual(listed["count"], 1)
+        self.assertEqual(listed["decisions"][0]["id"], "D-001")
+
+        # Validate active epic-scoped change strictly
+        self.run_cli("validate", "--change", change_name, "--strict")
+
+        # Simulate archive move to YYYY-MM-DD-<change_name>
+        archived_dir = (
+            self.openspec_dir / "changes" / "archive" / f"2026-12-16-{change_name}"
+        )
+        change_dir.rename(archived_dir)
+
+        # Sync archived change into durable openspec/decisions/<change_name>/
+        synced = json.loads(
+            self.run_cli("sync", "--change", change_name, "--json").stdout
+        )
+        self.assertEqual(synced["copied"], ["D-001"])
+        self.assertEqual(synced["total"], 1)
+
+        durable_dir = (self.openspec_dir / "decisions" / change_name).resolve()
+        self.assertTrue((durable_dir / "INDEX.md").is_file())
+        self.assertTrue((durable_dir / created_path.name).is_file())
+
+        # Validate both the synced change and all scopes strictly
+        self.run_cli("validate", "--change", change_name, "--strict")
+        self.run_cli("validate", "--all", "--strict")
+
 
 if __name__ == "__main__":
     unittest.main()
