@@ -1,0 +1,436 @@
+#!/usr/bin/env python3
+"""Unit tests for tests/token_benchmark.py."""
+
+from __future__ import annotations
+
+import copy
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TESTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = TESTS_DIR.parent
+BENCHMARK_SCRIPT = TESTS_DIR / "token_benchmark.py"
+
+if str(TESTS_DIR) not in sys.path:
+    sys.path.insert(0, str(TESTS_DIR))
+
+import token_benchmark as tb  # noqa: E402
+
+
+class EstimatorTestCase(unittest.TestCase):
+    def test_empty_and_determinism(self) -> None:
+        self.assertEqual(tb.estimate_tokens(""), 0)
+        self.assertEqual(
+            tb.measure_text(""),
+            {"bytes": 0, "chars": 0, "lines": 0, "words": 0, "est_tokens": 0},
+        )
+        sample = "Run `openspec validate epic-1-token-efficiency-wave-1-phase-1 --strict`."
+        self.assertEqual(tb.estimate_tokens(sample), tb.estimate_tokens(sample))
+
+    def test_punctuation_cli_flags_and_kebab_paths(self) -> None:
+        prose = "Simple plain words only here."
+        self.assertEqual(tb.estimate_tokens(prose), 6)  # 5 words + 1 period
+
+        cli_heavy = (
+            "--write-baseline docs/benchmarks/epic-1-token-efficiency-wave-1-phase-1-benchmark-harness.json "
+            "--openspec-dir ./openspec"
+        )
+        metrics = tb.measure_text(cli_heavy)
+        self.assertGreater(metrics["est_tokens"], metrics["words"])
+        # Verify >6 char chunking rule: "benchmark" (len 9) -> ceil(9/4) == 3
+        self.assertEqual(tb.estimate_tokens("benchmark"), math.ceil(9 / 4))
+        self.assertEqual(tb.estimate_tokens("shorts"), 1)
+
+    def test_utf8_bytes_vs_chars(self) -> None:
+        text = "Step 1 — verify 📦\n"
+        m = tb.measure_text(text)
+        self.assertGreater(m["bytes"], m["chars"])
+        self.assertEqual(m["lines"], 1)
+
+
+class CliAndDeterminismTestCase(unittest.TestCase):
+    def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(BENCHMARK_SCRIPT), *args],
+            cwd=str(REPO_ROOT),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+    def test_repeated_json_runs_byte_identical(self) -> None:
+        p1 = self._run_cli("--json")
+        p2 = self._run_cli("--json")
+        self.assertEqual(p1.returncode, 0, msg=p1.stderr)
+        self.assertEqual(p2.returncode, 0, msg=p2.stderr)
+        self.assertEqual(p1.stdout, p2.stdout)
+
+        data = json.loads(p1.stdout)
+        self.assertEqual(data["schema_version"], "1.0")
+        self.assertNotIn("transcripts", data)
+        for key in (
+            "surface_1_skills",
+            "surface_2_cli",
+            "surface_3_subagents",
+            "surface_4_gates",
+            "effectiveness_invariants",
+        ):
+            self.assertIn(key, data)
+
+    def test_markdown_and_default_output(self) -> None:
+        p_md = self._run_cli("--markdown")
+        p_default = self._run_cli()
+        self.assertEqual(p_md.returncode, 0, msg=p_md.stderr)
+        self.assertEqual(p_default.returncode, 0, msg=p_default.stderr)
+        self.assertEqual(p_md.stdout, p_default.stdout)
+        for expected in (
+            "## Surface 1: Skills",
+            "## Surface 2: CLI & Validation",
+            "## Surface 3: Subagent Payloads",
+            "## Surface 4: Interactive Gates",
+            "## Effectiveness-First Invariants",
+            "PASS: All 12 mandatory structural anchors verified.",
+        ):
+            self.assertIn(expected, p_md.stdout)
+
+
+class FourSurfacesTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.report = tb.run_benchmark(REPO_ROOT)
+
+    def test_surface_1_skills_and_references(self) -> None:
+        s1 = self.report["surface_1_skills"]
+        paths = [f["path"] for f in s1["files"]]
+        self.assertIn("skills/apply-wave/SKILL.md", paths)
+        self.assertIn("skills/plan-waves/SKILL.md", paths)
+        self.assertGreater(s1["total_bytes"], 0)
+        self.assertGreater(s1["total_est_tokens"], 0)
+        self.assertGreaterEqual(s1["cross_skill_overlap_ratio"], 0.0)
+        self.assertLessEqual(s1["cross_skill_overlap_ratio"], 1.0)
+
+        for file_entry in s1["files"]:
+            self.assertGreater(len(file_entry["sections"]), 3)
+            self.assertGreaterEqual(file_entry["intra_file_duplication_ratio"], 0.0)
+            self.assertLessEqual(file_entry["intra_file_duplication_ratio"], 1.0)
+            # Section bytes must sum exactly to file bytes
+            self.assertEqual(
+                sum(sec["bytes"] for sec in file_entry["sections"]),
+                file_entry["bytes"],
+            )
+
+        # Verify fenced ## headings are NOT split into sections
+        apply_entry = next(f for f in s1["files"] if f["skill"] == "apply-wave")
+        headings = [sec["heading"] for sec in apply_entry["sections"]]
+        self.assertNotIn("📦 Commit Plan", headings)
+
+        # Verify references/*.md discovery in a temp repo copy
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(REPO_ROOT / "skills", tmp_root / "skills")
+            ref_file = tmp_root / "skills" / "apply-wave" / "references" / "guide.md"
+            ref_file.parent.mkdir(parents=True, exist_ok=True)
+            ref_file.write_text("# Reference Guide\n\n## Details\nSome detail.\n", encoding="utf-8")
+            ref_report = tb.run_benchmark(tmp_root)
+            ref_paths = [f["path"] for f in ref_report["surface_1_skills"]["files"]]
+            self.assertIn("skills/apply-wave/references/guide.md", ref_paths)
+
+    def test_surface_2_cli_monotonic_and_lifecycle_counts(self) -> None:
+        s2 = self.report["surface_2_cli"]
+        rows = s2["synthetic_decisions"]
+        self.assertEqual([r["n_decisions"] for r in rows], [5, 20, 50])
+        self.assertLess(rows[0]["summary_markdown"]["bytes"], rows[1]["summary_markdown"]["bytes"])
+        self.assertLess(rows[1]["summary_markdown"]["bytes"], rows[2]["summary_markdown"]["bytes"])
+        self.assertLess(rows[0]["list"]["bytes"], rows[1]["list"]["bytes"])
+        self.assertLess(rows[1]["list"]["bytes"], rows[2]["list"]["bytes"])
+        self.assertGreater(s2["synthetic_output_total_est_tokens"], 0)
+
+        totals = s2["static_lifecycle_commands"]["totals"]
+        self.assertGreater(totals["decisions_validate"], 0)
+        self.assertGreater(totals["openspec_validate"], 0)
+        self.assertGreater(totals["openspec_status"], 0)
+        self.assertGreater(totals["openspec_list"], 0)
+        self.assertEqual(s2["static_lifecycle_command_refs"], sum(totals.values()))
+
+    def test_surface_3_subagents(self) -> None:
+        s3 = self.report["surface_3_subagents"]
+        self.assertGreater(s3["step_1_contract"]["est_tokens"], 0)
+        self.assertGreater(s3["step_2_contract"]["est_tokens"], 0)
+        self.assertEqual(
+            s3["contract_total_est_tokens"],
+            s3["step_1_contract"]["est_tokens"] + s3["step_2_contract"]["est_tokens"],
+        )
+        self.assertGreater(s3["simulated_pass_payload"]["est_tokens"], 0)
+        self.assertGreater(s3["simulated_fail_payload"]["est_tokens"], 0)
+
+    def test_surface_4_gates_and_no_reprint_detection(self) -> None:
+        s4 = self.report["surface_4_gates"]
+        self.assertEqual(s4["total_gates"], 5)
+        gates_by_name = {g["name"]: g for g in s4["gates"]}
+        for name in (
+            "apply-wave:step_0_explore_first_gate",
+            "apply-wave:pre_step_1_execution_plan_gate",
+            "apply-wave:step_4_commit_plan_gate",
+            "plan-waves:tier_1_2_explore_first_gate",
+            "plan-waves:tier_1_2_commit_plan_gate",
+        ):
+            self.assertIn(name, gates_by_name)
+            self.assertTrue(gates_by_name[name]["found"], msg=f"Gate not found: {name}")
+            self.assertGreater(gates_by_name[name]["bytes"], 0)
+
+        self.assertTrue(gates_by_name["apply-wave:step_4_commit_plan_gate"]["has_no_reprint_rule"])
+        self.assertTrue(gates_by_name["plan-waves:tier_1_2_commit_plan_gate"]["has_no_reprint_rule"])
+        self.assertEqual(s4["gates_without_no_reprint_rule"], 3)
+
+
+class BaselineAndRegressionGateTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.current_report = tb.run_benchmark(REPO_ROOT)
+
+    def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(BENCHMARK_SCRIPT), *args],
+            cwd=str(REPO_ROOT),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+    def test_write_baseline_creates_parents_and_deterministic_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline_path = Path(tmp) / "nested" / "dir" / "baseline.json"
+            proc = self._run_cli("--write-baseline", str(baseline_path))
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            self.assertTrue(baseline_path.is_file())
+
+            data = json.loads(baseline_path.read_text(encoding="utf-8"))
+            self.assertEqual(data["schema_version"], "1.0")
+            self.assertEqual(data["thresholds"], {"warn_pct": 2.0, "fail_pct": 5.0})
+            self.assertTrue(data["effectiveness_invariants"]["all_passed"])
+            self.assertNotIn("transcripts", data)
+
+            # Check immediately against the freshly written baseline passes cleanly
+            check_proc = self._run_cli("--check", "--baseline", str(baseline_path), "--json")
+            self.assertEqual(check_proc.returncode, 0, msg=check_proc.stderr)
+            check_payload = json.loads(check_proc.stdout)
+            self.assertEqual(check_payload["check"]["status"], "pass")
+            self.assertEqual(check_payload["check"]["warnings"], [])
+            self.assertEqual(check_payload["check"]["failures"], [])
+
+    def test_check_thresholds_pass_warn_and_fail(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+
+            # 1. Exactly +2.0% boundary -> PASS (zero warnings, exit 0)
+            b_pass = copy.deepcopy(self.current_report)
+            s1_curr = self.current_report["surface_1_skills"]["total_est_tokens"]
+            b_pass["surface_1_skills"]["total_est_tokens"] = round(s1_curr / 1.02)
+            # Ensure actual delta <= 2.0%
+            if ((s1_curr - b_pass["surface_1_skills"]["total_est_tokens"]) / b_pass["surface_1_skills"]["total_est_tokens"]) * 100.0 > 2.0:
+                b_pass["surface_1_skills"]["total_est_tokens"] += 1
+            p_pass_path = tmp_dir / "pass.json"
+            p_pass_path.write_text(json.dumps(b_pass), encoding="utf-8")
+            proc_pass = self._run_cli("--check", "--baseline", str(p_pass_path))
+            self.assertEqual(proc_pass.returncode, 0, msg=proc_pass.stdout + proc_pass.stderr)
+            self.assertNotIn("WARNING:", proc_pass.stdout)
+
+            # 2. +3.5% (strictly between +2% and +5%) -> WARN (exit 0)
+            b_warn = copy.deepcopy(self.current_report)
+            s3_curr = self.current_report["surface_3_subagents"]["contract_total_est_tokens"]
+            b_warn["surface_3_subagents"]["contract_total_est_tokens"] = round(s3_curr / 1.035)
+            p_warn_path = tmp_dir / "warn.json"
+            p_warn_path.write_text(json.dumps(b_warn), encoding="utf-8")
+            proc_warn = self._run_cli("--check", "--baseline", str(p_warn_path))
+            self.assertEqual(proc_warn.returncode, 0, msg=proc_warn.stdout + proc_warn.stderr)
+            self.assertIn("WARNING:", proc_warn.stdout)
+            self.assertIn("surface_3_subagents", proc_warn.stdout)
+
+            # 3. > +5% (+8%) -> FAIL (exit non-zero)
+            b_fail = copy.deepcopy(self.current_report)
+            s4_curr = self.current_report["surface_4_gates"]["gates_total_est_tokens"]
+            b_fail["surface_4_gates"]["gates_total_est_tokens"] = round(s4_curr / 1.08)
+            p_fail_path = tmp_dir / "fail.json"
+            p_fail_path.write_text(json.dumps(b_fail), encoding="utf-8")
+            proc_fail = self._run_cli("--check", "--baseline", str(p_fail_path))
+            self.assertNotEqual(proc_fail.returncode, 0)
+            self.assertIn("FAILURE:", proc_fail.stdout)
+            self.assertIn("surface_4_gates", proc_fail.stdout)
+
+    def test_check_missing_baseline_fails_cleanly(self) -> None:
+        proc = self._run_cli("--check", "--baseline", "/nonexistent/path/baseline.json")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("Baseline file not found", proc.stderr)
+
+    def test_end_to_end_skill_bloat_fails_check(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(REPO_ROOT / "skills", tmp_root / "skills")
+            baseline_path = tmp_root / "baseline.json"
+
+            p_write = self._run_cli("--root", str(tmp_root), "--write-baseline", str(baseline_path))
+            self.assertEqual(p_write.returncode, 0, msg=p_write.stderr)
+
+            # Add >10% bloat to apply-wave/SKILL.md while keeping invariants intact
+            apply_md = tmp_root / "skills" / "apply-wave" / "SKILL.md"
+            original = apply_md.read_text(encoding="utf-8")
+            bloat = "\n" + ("extra verbose explanatory prose sentence for regression testing. " * 250) + "\n"
+            apply_md.write_text(original + bloat, encoding="utf-8")
+
+            p_check = self._run_cli("--root", str(tmp_root), "--check", "--baseline", str(baseline_path))
+            self.assertNotEqual(p_check.returncode, 0)
+            self.assertIn("surface_1_skills", p_check.stdout)
+
+
+class EffectivenessInvariantsTestCase(unittest.TestCase):
+    def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(BENCHMARK_SCRIPT), *args],
+            cwd=str(REPO_ROOT),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+    def test_stripping_mandatory_anchors_fails_check_even_when_smaller(self) -> None:
+        import contextlib
+        import io
+        import re
+
+        mutations = [
+            ("skills/apply-wave/SKILL.md", r"Explore(?:-First)?\s+Gate", "Planning Check", "apply-wave:explore_first_gate"),
+            ("skills/apply-wave/SKILL.md", r"\bHydrogen\b", "WorkerModel", "apply-wave:model_tier_policy"),
+            ("skills/apply-wave/SKILL.md", r"VERDICT:\s*FAIL", "VERDICT: DONE", "apply-wave:step_2_independent_verdict"),
+            ("skills/apply-wave/SKILL.md", r"(?:decisions\.py|\$DECISIONS_CLI)\s+sync", "decisions.py noop", "apply-wave:step_3_archive_and_decision_sync"),
+            ("skills/apply-wave/SKILL.md", r"(?:do\s+\*{0,2}not\*{0,2}\s+reprint|no[- ]reprint)", "always summarize", "apply-wave:step_4_commit_denylist_and_no_reprint"),
+            ("skills/apply-wave/SKILL.md", r"[^\n]*(?:missing|broken)[^\n]*openspec[^\n]*", "openspec fallback", "apply-wave:broken_cli_hard_stops"),
+            ("skills/plan-waves/SKILL.md", r"epic-<E>-<short-name>", "change-name", "plan-waves:naming_contract"),
+            ("skills/plan-waves/SKILL.md", r"proposal-only", "full-spec", "plan-waves:proposal_only_handoffs"),
+            ("skills/plan-waves/SKILL.md", r"--from-session", "--from-none", "plan-waves:decision_tracking_and_promotion"),
+        ]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(REPO_ROOT / "skills", tmp_root / "skills")
+            baseline_path = tmp_root / "baseline.json"
+            p_write = self._run_cli("--root", str(tmp_root), "--write-baseline", str(baseline_path))
+            self.assertEqual(p_write.returncode, 0, msg=p_write.stderr)
+
+            for idx, (rel_path, pattern, replacement, expected_anchor) in enumerate(mutations):
+                target = tmp_root / rel_path
+                original_text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+                mutated_text, count = re.subn(pattern, replacement, original_text, flags=re.IGNORECASE)
+                self.assertGreater(count, 0, msg=f"Pattern {pattern!r} did not match {rel_path}")
+                target.write_text(mutated_text, encoding="utf-8")
+
+                if idx == 0:
+                    proc = self._run_cli("--root", str(tmp_root), "--check", "--baseline", str(baseline_path))
+                    rc, out = proc.returncode, proc.stdout
+                else:
+                    buf = io.StringIO()
+                    with contextlib.redirect_stdout(buf):
+                        rc = tb.main(["--root", str(tmp_root), "--check", "--baseline", str(baseline_path)])
+                    out = buf.getvalue()
+
+                self.assertNotEqual(rc, 0, msg=f"Expected failure when removing {pattern}")
+                self.assertIn(expected_anchor, out)
+
+                # Restore original before next mutation
+                target.write_text(original_text, encoding="utf-8")
+
+
+class TranscriptIngestionTestCase(unittest.TestCase):
+    def _run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(BENCHMARK_SCRIPT), *args],
+            cwd=str(REPO_ROOT),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
+    def test_jsonl_and_markdown_transcripts(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            jsonl_path = tmp_dir / "session.jsonl"
+            jsonl_lines = [
+                json.dumps({"role": "user", "content": "Implement phase 1 with apply-wave."}),
+                json.dumps(
+                    {
+                        "role": "assistant",
+                        "content": "Checking status first.",
+                        "tool_calls": [
+                            {"name": "run_command", "arguments": "openspec status --change demo --json"},
+                            {
+                                "name": "run_command",
+                                "arguments": "python3 skills/apply-wave/scripts/decisions.py add --change demo --mode unattended --actor agent --stage planning --title x --choice y --why z",
+                            },
+                        ],
+                    }
+                ),
+                json.dumps(
+                    {
+                        "role": "assistant",
+                        "content": "Running openspec validate demo --strict and decisions.py validate --change demo --strict",
+                    }
+                ),
+            ]
+            jsonl_path.write_text("\n".join(jsonl_lines) + "\n", encoding="utf-8")
+
+            md_path = tmp_dir / "session.md"
+            md_path.write_text(
+                "\n".join(
+                    [
+                        "## User",
+                        "Please plan the epic.",
+                        "",
+                        "## Assistant",
+                        "Running `openspec list --json` and `openspec validate epic-1 --strict`.",
+                        "Recorded via `python3 skills/apply-wave/scripts/decisions.py promote --from-session s1 --to-change epic-1 --all`.",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            proc = self._run_cli(
+                "--json",
+                "--transcript",
+                str(jsonl_path),
+                "--transcript",
+                str(md_path),
+            )
+            self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+            payload = json.loads(proc.stdout)
+            self.assertIn("transcripts", payload)
+            self.assertEqual(len(payload["transcripts"]), 2)
+
+            tr_jsonl, tr_md = payload["transcripts"]
+            self.assertEqual(tr_jsonl["format"], "jsonl")
+            self.assertEqual(tr_jsonl["turns"], 3)
+            self.assertEqual(tr_jsonl["openspec_calls"], 2)
+            self.assertEqual(tr_jsonl["decisions_calls"], 2)
+            self.assertGreater(tr_jsonl["bytes"], 0)
+            self.assertEqual(tr_jsonl["lines"], 3)
+            self.assertGreater(tr_jsonl["est_tokens"], 0)
+
+            self.assertEqual(tr_md["format"], "markdown")
+            self.assertEqual(tr_md["turns"], 2)
+            self.assertEqual(tr_md["openspec_calls"], 2)
+            self.assertEqual(tr_md["decisions_calls"], 1)
+            self.assertGreater(tr_md["est_tokens"], 0)
+
+    def test_missing_transcript_fails_cleanly(self) -> None:
+        proc = self._run_cli("--transcript", "/nonexistent/missing-transcript-log.jsonl")
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("Cannot read transcript", proc.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
