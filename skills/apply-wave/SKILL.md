@@ -2,16 +2,16 @@
 name: apply-wave
 description: >-
   Use when implementing, verifying, archiving, or wrapping up any wave phase
-  OpenSpec change (wave-N-phase-M-*), or when tempted to skip independent
-  verification, auto-proceed past unsettled ambiguity, or auto-commit
-  non-simple changes.
+  OpenSpec change (epic-<E>-...-wave-<W>-phase-<P>-* or legacy
+  wave-<W>-phase-<P>-*), or when tempted to skip independent verification,
+  auto-proceed past unsettled ambiguity, or auto-commit non-simple changes.
 ---
 
 # Apply Wave
 
 ## Overview
 
-OpenSpec wave workflows execute large initiatives in **waves** (parent OpenSpec changes, e.g., `wave-1-core-foundation`) whose tasks are **phases** (child OpenSpec changes, e.g., `wave-N-phase-M-*`).
+OpenSpec wave workflows execute large initiatives in **epics** (`epic-<E>-<short-name>`, e.g., `epic-1-do-stuff`), broken down into **waves** (`<epic>-wave-<W>-<wave-slug>`, e.g., `epic-1-do-stuff-wave-1-do-this`, or legacy unprefixed `wave-<W>-<wave-slug>`), whose tasks are **phases** (`<wave-prefix>-phase-<P>-<phase-slug>`, e.g., `epic-1-do-stuff-wave-1-phase-1-setup`, or legacy `wave-<W>-phase-<P>-<phase-slug>`).
 
 Follow this exact sequence for every phase. **Violating the letter of these gates is violating their spirit.** Routine phases with settled upstream contracts and simple footprints auto-proceed without unnecessary interruptions, while ambiguity, risk, or non-simple footprints trigger unambiguous hard stops.
 
@@ -65,7 +65,7 @@ Let `DECISIONS_CLI="python3 <skill-dir>/scripts/decisions.py"` in the commands b
 
 ## Step 0: Resolve Phase & Complete Missing Planning Artifacts
 
-1. Identify the target phase change (`wave-<W>-phase-<P>-<slug>`) and its parent wave change (`wave-<W>-<slug>`). If the parent wave has not yet been investigated and decomposed into `wave-<W>-phase-*` handoffs, run **REQUIRED PRECEDING SKILL:** `plan-waves` first. Confirm any `Depends on:` prerequisite phases in `openspec/changes/<parent-wave>/tasks.md` are `[x]`.
+1. Identify the target phase change (`<wave-prefix>-phase-<P>-<phase-slug>`) and derive `<wave-prefix>` directly from the phase name by stripping `-phase-<P>-<phase-slug>` (`epic-<E>-<short-name>-wave-<W>` for epic-scoped phases such as `epic-2-do-stuff-wave-1-phase-1-setup`, or legacy `wave-<W>` when the phase has no `epic-<E>-` prefix such as `wave-4-phase-1-setup`). Resolve the parent wave change matching `<wave-prefix>-<wave-slug>` under `openspec/changes/` (excluding `*-phase-*` directories—e.g., `epic-2-do-stuff-wave-1-*` or legacy `wave-4-*`). If the parent wave has not yet been investigated and decomposed into `<wave-prefix>-phase-*` handoffs, run **REQUIRED PRECEDING SKILL:** `plan-waves` first. Confirm any `Depends on:` prerequisite phases in `openspec/changes/<parent-wave>/tasks.md` are `[x]`.
 2. Check baseline workspace and planning status:
    ```bash
    git status --short
