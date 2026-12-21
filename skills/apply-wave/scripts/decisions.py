@@ -53,6 +53,7 @@ SECTION_HEADING_RE = re.compile(r"^##\s+(.+?)\s*$")
 ISO_UTC_RE = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|\+00:00)$"
 )
+AUTO_COMPACT_THRESHOLD = 10
 
 
 class DecisionError(Exception):
@@ -698,6 +699,31 @@ def emit_output(payload: Any, text: str, as_json: bool) -> None:
         print(text)
 
 
+def format_display_path(path: Path, openspec_dir: Path) -> str:
+    """Return repo-relative POSIX path when under openspec_dir.parent, else str(path)."""
+    repo_root = openspec_dir.parent
+    try:
+        return path.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def validate_limit(limit: int | None) -> int | None:
+    """Ensure optional --limit is >= 1."""
+    if limit is not None and limit < 1:
+        raise DecisionError(f"Invalid --limit '{limit}'; expected an integer >= 1.")
+    return limit
+
+
+def resolve_status_filter(args: argparse.Namespace) -> str | None:
+    """Resolve --status and --active-only with mutual-exclusion check."""
+    status = getattr(args, "status", None)
+    active_only = bool(getattr(args, "active_only", False))
+    if active_only and status is not None:
+        raise DecisionError("Flags --active-only and --status are mutually exclusive.")
+    return "active" if active_only else status
+
+
 def cmd_add(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> int:
     scope = resolve_single_scope_from_args(args, openspec_dir)
     existing = load_scope_records(scope)
@@ -747,16 +773,30 @@ def cmd_add(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> int:
     updated_records = existing + [record]
     index_path = write_scope_index(scope, updated_records)
 
-    payload = {
+    validated = bool(getattr(args, "validate", False))
+    if validated:
+        validation = validate_scope_directory(scope, strict=True)
+        if not validation["valid"]:
+            raise DecisionError(
+                "Post-add strict validation failed:\n- "
+                + "\n- ".join(validation["violations"])
+            )
+
+    payload: dict[str, Any] = {
         "action": "add",
         "scope": scope.label,
         "decision": record.to_dict(),
         "superseded": superseded_record.id if superseded_record else None,
         "index": str(index_path),
     }
-    text = f"Recorded {record.id} ({record.mode}/{record.actor}/{record.stage}) in {record.path}"
+    if validated:
+        payload["validated"] = True
+    display_path = format_display_path(record.path, openspec_dir)
+    text = f"Recorded {record.id} ({record.mode}/{record.actor}/{record.stage}) in {display_path}"
     if superseded_record:
         text += f" [superseded {superseded_record.id}]"
+    if validated:
+        text += " [valid]"
     emit_output(payload, text, as_json)
     return 0
 
@@ -799,7 +839,14 @@ def filter_records(
 
 
 def cmd_list(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> int:
+    limit = validate_limit(getattr(args, "limit", None))
+    status_filter = resolve_status_filter(args)
+    compact = bool(getattr(args, "compact", False))
+
     scopes = resolve_multi_scopes_from_args(args, openspec_dir)
+    multi_scope = bool(args.all) or (
+        args.change is None and args.session is None and not args.general
+    )
     collected: list[DecisionRecord] = []
     for scope in scopes:
         collected.extend(load_scope_records(scope))
@@ -809,24 +856,35 @@ def cmd_list(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> int
         mode=args.mode,
         actor=args.actor,
         stage=args.stage,
-        status=args.status,
+        status=status_filter,
         tag=args.tag,
     )
+    displayed = filtered[:limit] if limit is not None else filtered
+    omitted = len(filtered) - len(displayed)
 
     payload = {
-        "count": len(filtered),
-        "decisions": [rec.to_dict() for rec in filtered],
+        "count": len(displayed),
+        "decisions": [rec.to_dict() for rec in displayed],
     }
-    if not filtered:
+    if not displayed:
         text = "No decisions found."
     else:
-        lines = [
-            "| Scope | ID | Mode | Actor | Stage | Status | Title |",
-            "| --- | --- | --- | --- | --- | --- | --- |",
-        ]
-        for rec in filtered:
+        lines: list[str] = []
+        if not multi_scope:
+            lines.append(f"Scope: `{scopes[0].label}` ({len(filtered)})")
+        for rec in displayed:
+            title = escape_markdown_cell(rec.title)
+            status_tag = f" [{rec.status}]" if rec.status != "active" else ""
+            scope_prefix = f"{rec.scope} | " if multi_scope else ""
+            if compact:
+                lines.append(f"{scope_prefix}{rec.id} ({rec.stage}){status_tag} {title}")
+            else:
+                lines.append(
+                    f"{scope_prefix}{rec.id} | {rec.stage} | {rec.mode}/{rec.actor} | {title}{status_tag}"
+                )
+        if omitted > 0:
             lines.append(
-                f"| {rec.scope} | {rec.id} | {rec.mode} | {rec.actor} | {rec.stage} | {rec.status} | {escape_markdown_cell(rec.title)} |"
+                f"... {omitted} more decision(s) omitted (showing {len(displayed)} of {len(filtered)})."
             )
         text = "\n".join(lines)
     emit_output(payload, text, as_json)
@@ -918,7 +976,7 @@ def cmd_update(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> i
         "decision": record.to_dict(),
         "index": str(index_path),
     }
-    text = f"Updated {record.id} in {record.path}"
+    text = f"Updated {record.id} in {format_display_path(record.path, openspec_dir)}"
     emit_output(payload, text, as_json)
     return 0
 
@@ -950,7 +1008,7 @@ def cmd_delete(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> i
         "deleted_file": str(deleted_path),
         "index": str(index_path),
     }
-    text = f"Deleted {target_id} ({deleted_path})"
+    text = f"Deleted {target_id} ({format_display_path(deleted_path, openspec_dir)})"
     emit_output(payload, text, as_json)
     return 0
 
@@ -1229,14 +1287,13 @@ def cmd_promote(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> 
         "target_index": str(target_index),
         "source_index": str(source_index),
     }
-    lines = [
-        f"Promoted {len(mappings)} decision(s) from {source_scope.label} to {target_scope.label}:"
-    ]
-    for item in mappings:
-        lines.append(f"- {item['from_id']} -> {item['to_id']} ({item['file']})")
-    if args.keep_session:
-        lines.append("Source session records kept (--keep-session).")
-    emit_output(payload, "\n".join(lines), as_json)
+    id_pairs = ", ".join(f"{item['from_id']}->{item['to_id']}" for item in mappings)
+    kept_note = " [kept session]" if args.keep_session else ""
+    text = (
+        f"Promoted {len(mappings)} decision(s) {source_scope.label} -> {target_scope.label} "
+        f"({id_pairs}){kept_note}."
+    )
+    emit_output(payload, text, as_json)
     return 0
 
 
@@ -1283,8 +1340,9 @@ def cmd_sync(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> int
                 "unchanged": [r.id for r in existing_durable],
                 "total": len(existing_durable),
             }
+            dest_rel = format_display_path(dest_scope.directory, openspec_dir)
             text = (
-                f"Decisions for '{change_name}' are already synced in {dest_scope.directory} "
+                f"Already synced '{change_name}' -> {dest_rel} "
                 f"({len(existing_durable)} decision(s))."
             )
             emit_output(payload, text, as_json)
@@ -1371,8 +1429,9 @@ def cmd_sync(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> int
         "total": len(final_records),
         "index": str(index_path),
     }
+    dest_rel = format_display_path(dest_scope.directory, openspec_dir)
     text = (
-        f"Synced '{change_name}' from {src_dir} -> {dest_scope.directory} "
+        f"Synced '{change_name}' -> {dest_rel} "
         f"(copied={len(copied)}, updated={len(updated)}, unchanged={len(unchanged)}, total={len(final_records)})."
     )
     emit_output(payload, text, as_json)
@@ -1384,31 +1443,84 @@ def render_summary_markdown(
     scope_desc: str,
     mode_filter: str | None = None,
     multi_scope: bool = False,
+    compact: bool = False,
+    full: bool = False,
+    limit: int | None = None,
 ) -> str:
+    if compact and full:
+        raise DecisionError("Flags --compact and --full are mutually exclusive.")
+    validate_limit(limit)
+
     heading = (
         "## Unattended Decisions Digest"
         if mode_filter == "unattended"
         else "## Decisions Summary"
     )
-    lines = [heading, "", f"**Scope:** `{scope_desc}`"]
     if not records:
         label = f"{mode_filter} " if mode_filter else ""
-        lines.extend(["", f"_No {label}decisions recorded for `{scope_desc}`._"])
-        return "\n".join(lines)
-
-    lines.append("")
-    for rec in records:
-        scope_prefix = f"`{rec.scope}` · " if multi_scope else ""
-        lines.append(
-            f"- {scope_prefix}**{rec.id}** (`{rec.stage}` · `{rec.mode}/{rec.actor}` · `{rec.status}`) — **{rec.title}**"
+        return "\n".join(
+            [
+                heading,
+                "",
+                f"**Scope:** `{scope_desc}`",
+                "",
+                f"_No {label}decisions recorded for `{scope_desc}`._",
+            ]
         )
-        lines.append(f"  - **Choice:** {rec.choice}")
-        lines.append(f"  - **Why:** {rec.why}")
+
+    is_compact = compact or (not full and len(records) > AUTO_COMPACT_THRESHOLD)
+    displayed = records[:limit] if limit is not None else records
+    omitted = len(records) - len(displayed)
+
+    if is_compact:
+        scope_line = (
+            f"**Scope:** `{scope_desc}` ({len(records)}; compact; pass --full for rationale)"
+        )
+    else:
+        scope_line = f"**Scope:** `{scope_desc}`"
+
+    lines = [heading, "", scope_line, ""]
+    for rec in displayed:
+        scope_prefix = f"{rec.scope} | " if multi_scope else ""
+        status_tag = f" [{rec.status}]" if rec.status != "active" else ""
+        if is_compact:
+            lines.append(
+                f"- {scope_prefix}{rec.id} ({rec.stage}){status_tag} {rec.title}: {rec.choice}"
+            )
+        else:
+            actor_meta = rec.actor if mode_filter else f"{rec.mode}/{rec.actor}"
+            lines.append(
+                f"- {scope_prefix}{rec.id} ({rec.stage}, {actor_meta}){status_tag} "
+                f"**{rec.title}**: {rec.choice} — Why: {rec.why}"
+            )
+
+    if omitted > 0:
+        lines.append(
+            f"\n_... {omitted} more decision(s) omitted (showing {len(displayed)} of {len(records)})._"
+        )
     return "\n".join(lines)
 
 
 def cmd_summary(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> int:
+    compact = bool(getattr(args, "compact", False))
+    full = bool(getattr(args, "full", False))
+    if compact and full:
+        raise DecisionError("Flags --compact and --full are mutually exclusive.")
+    limit = validate_limit(getattr(args, "limit", None))
+    status_filter = resolve_status_filter(args)
+    run_validate = bool(getattr(args, "validate", False))
+
     scopes = resolve_multi_scopes_from_args(args, openspec_dir)
+    if run_validate:
+        all_violations: list[str] = []
+        for scope in scopes:
+            val = validate_scope_directory(scope, strict=True)
+            all_violations.extend(val["violations"])
+        if all_violations:
+            raise DecisionError(
+                "Pre-summary strict validation failed:\n- " + "\n- ".join(all_violations)
+            )
+
     multi_scope = args.all or (
         args.change is None and args.session is None and not args.general
     )
@@ -1423,9 +1535,10 @@ def cmd_summary(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> 
         mode=args.mode,
         actor=args.actor,
         stage=args.stage,
-        status=args.status,
+        status=status_filter,
         tag=args.tag,
     )
+    displayed = filtered[:limit] if limit is not None else filtered
 
     payload = {
         "scope": scope_desc,
@@ -1433,17 +1546,20 @@ def cmd_summary(args: argparse.Namespace, openspec_dir: Path, as_json: bool) -> 
             "mode": args.mode,
             "actor": args.actor,
             "stage": args.stage,
-            "status": args.status,
+            "status": status_filter,
             "tag": args.tag,
         },
-        "count": len(filtered),
-        "decisions": [rec.to_dict() for rec in filtered],
+        "count": len(displayed),
+        "decisions": [rec.to_dict() for rec in displayed],
     }
     markdown = render_summary_markdown(
         filtered,
         scope_desc=scope_desc,
         mode_filter=args.mode,
         multi_scope=multi_scope,
+        compact=compact,
+        full=full,
+        limit=limit,
     )
     emit_output(payload, markdown, as_json)
     return 0
@@ -1505,6 +1621,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_add.add_argument("--impact", default=None, help="Expected impact or follow-up.")
     p_add.add_argument("--supersedes", default=None, help="Existing decision ID superseded by this decision.")
     p_add.add_argument("--tags", action="append", default=None, help="Comma-separated tags (repeatable).")
+    p_add.add_argument(
+        "--validate",
+        action="store_true",
+        help="Run strict in-process scope validation immediately after recording.",
+    )
 
     # get
     p_get = subparsers.add_parser("get", help="Read a single decision by ID.")
@@ -1520,8 +1641,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_list.add_argument("--mode", choices=VALID_MODES, default=None)
     p_list.add_argument("--actor", choices=VALID_ACTORS, default=None)
     p_list.add_argument("--stage", choices=VALID_STAGES, default=None)
-    p_list.add_argument("--status", choices=VALID_STATUSES, default=None)
+    list_status_group = p_list.add_mutually_exclusive_group()
+    list_status_group.add_argument("--status", choices=VALID_STATUSES, default=None)
+    list_status_group.add_argument(
+        "--active-only",
+        action="store_true",
+        help="Show only active decisions (shorthand for --status active).",
+    )
     p_list.add_argument("--tag", default=None)
+    p_list.add_argument(
+        "--compact",
+        action="store_true",
+        help="Render compact 1-line entries (ID (stage) Title).",
+    )
+    p_list.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Cap rendered decisions to the first K items.",
+    )
 
     # update
     p_update = subparsers.add_parser("update", help="Update an existing decision.")
@@ -1613,12 +1751,40 @@ def build_parser() -> argparse.ArgumentParser:
     p_summary.add_argument("--mode", choices=VALID_MODES, default=None)
     p_summary.add_argument("--actor", choices=VALID_ACTORS, default=None)
     p_summary.add_argument("--stage", choices=VALID_STAGES, default=None)
-    p_summary.add_argument("--status", choices=VALID_STATUSES, default=None)
+    summary_status_group = p_summary.add_mutually_exclusive_group()
+    summary_status_group.add_argument("--status", choices=VALID_STATUSES, default=None)
+    summary_status_group.add_argument(
+        "--active-only",
+        action="store_true",
+        help="Show only active decisions (shorthand for --status active).",
+    )
     p_summary.add_argument("--tag", default=None)
     p_summary.add_argument(
         "--markdown",
         action="store_true",
         help="Render concise Markdown digest (default unless --json is passed).",
+    )
+    summary_verbosity_group = p_summary.add_mutually_exclusive_group()
+    summary_verbosity_group.add_argument(
+        "--compact",
+        action="store_true",
+        help="Force compact 1-line bullets (omits rationale).",
+    )
+    summary_verbosity_group.add_argument(
+        "--full",
+        action="store_true",
+        help="Force full 1-line bullets with rationale even when N > 10.",
+    )
+    p_summary.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Cap rendered decisions to the first K items.",
+    )
+    p_summary.add_argument(
+        "--validate",
+        action="store_true",
+        help="Strictly validate target scope(s) in-process before rendering summary.",
     )
 
     return parser
