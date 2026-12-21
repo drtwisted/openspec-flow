@@ -112,6 +112,27 @@ _APPLY_WAVE_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
         ),
     ),
     (
+        "pre_step_1_overlap_and_tier_stop",
+        (
+            (
+                "Pre-Step 1 Execution Plan gate",
+                re.compile(r"Pre-Step\s+1[^\n]*Execution Plan", re.IGNORECASE),
+            ),
+            (
+                "overlapping files / ambiguous ordering stop",
+                re.compile(r"overlapping\s+files|ambiguous\s+ordering", re.IGNORECASE),
+            ),
+            ("tier override stop trigger", re.compile(r"tier\s+overrides?", re.IGNORECASE)),
+            (
+                "HARD STOP confirmation wait",
+                re.compile(
+                    r"HARD STOP[^\n]*Execution Plan[^\n]*wait\s+for[^\n]*confirmation",
+                    re.IGNORECASE,
+                ),
+            ),
+        ),
+    ),
+    (
         "broken_cli_hard_stops",
         (
             (
@@ -187,11 +208,28 @@ _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
             (
                 "mandatory approval before git commit",
                 re.compile(
-                    r"Never\s+run\s+`?git\s+commit`?[^\n]*approv|before[^\n]*approv[^\n]*git\s+commit",
+                    r"Never\s+run\s+(?:`?git\s+add`?\s+or\s+)?`?git\s+commit`?[^\n]*approv|before[^\n]*approv[^\n]*git\s+commit",
                     re.IGNORECASE,
                 ),
             ),
             ("post-approval no-reprint rule", _NO_REPRINT_RE),
+        ),
+    ),
+    (
+        "tier_3_split_step_4_sync",
+        (
+            ("Tier 3 apply-wave summary", re.compile(r"TIER\s*3[^\n]*apply-wave", re.IGNORECASE)),
+            (
+                "Tier 3 Step 4 split auto-commit vs approve",
+                re.compile(r"Step\s*4:\s*Simple[^\n]*auto-commit[^\n]*approve", re.IGNORECASE),
+            ),
+            (
+                "Tier 3 Step 4 post-approval SHAs and no reprint",
+                re.compile(
+                    r"approve\s*->\s*SHAs,\s*no(?:\s*\|\r?\n\|\s*|\s+)reprint",
+                    re.IGNORECASE,
+                ),
+            ),
         ),
     ),
 )
@@ -895,6 +933,14 @@ def evaluate_check(
     missing_anchors = list(invariants["missing_anchors"])
     for anchor in missing_anchors:
         failures.append(f"effectiveness_invariant missing: {anchor}")
+
+    gates_report = report.get("surface_4_gates", {}).get("gates", [])
+    for gate in gates_report:
+        gate_name = gate.get("name", "<unknown>")
+        if not gate.get("found"):
+            failures.append(f"surface_4_gates: {gate_name} missing gate section")
+        elif not gate.get("has_no_reprint_rule"):
+            failures.append(f"surface_4_gates: {gate_name} missing no-reprint rule")
 
     if failures:
         overall = "fail"

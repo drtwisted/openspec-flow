@@ -95,7 +95,7 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 12 mandatory structural anchors verified.",
+            "PASS: All 14 mandatory structural anchors verified.",
         ):
             self.assertIn(expected, p_md.stdout)
 
@@ -183,10 +183,13 @@ class FourSurfacesTestCase(unittest.TestCase):
             self.assertIn(name, gates_by_name)
             self.assertTrue(gates_by_name[name]["found"], msg=f"Gate not found: {name}")
             self.assertGreater(gates_by_name[name]["bytes"], 0)
+            self.assertTrue(
+                gates_by_name[name]["has_no_reprint_rule"],
+                msg=f"Gate missing no-reprint rule: {name}",
+            )
 
-        self.assertTrue(gates_by_name["apply-wave:step_4_commit_plan_gate"]["has_no_reprint_rule"])
-        self.assertTrue(gates_by_name["plan-waves:tier_1_2_commit_plan_gate"]["has_no_reprint_rule"])
-        self.assertEqual(s4["gates_without_no_reprint_rule"], 3)
+        self.assertEqual(s4["gates_with_no_reprint_rule"], 5)
+        self.assertEqual(s4["gates_without_no_reprint_rule"], 0)
 
 
 class BaselineAndRegressionGateTestCase(unittest.TestCase):
@@ -308,11 +311,17 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             ("skills/apply-wave/SKILL.md", r"\bHydrogen\b", "WorkerModel", "apply-wave:model_tier_policy"),
             ("skills/apply-wave/SKILL.md", r"VERDICT:\s*FAIL", "VERDICT: DONE", "apply-wave:step_2_independent_verdict"),
             ("skills/apply-wave/SKILL.md", r"(?:decisions\.py|\$DECISIONS_CLI)\s+sync", "decisions.py noop", "apply-wave:step_3_archive_and_decision_sync"),
-            ("skills/apply-wave/SKILL.md", r"(?:do\s+\*{0,2}not\*{0,2}\s+reprint|no[- ]reprint)", "always summarize", "apply-wave:step_4_commit_denylist_and_no_reprint"),
+            ("skills/apply-wave/SKILL.md", r"(?:do\s+\*{0,2}not\*{0,2}\s+reprint|no[- ]reprint|non[- ]echo)", "always summarize", "apply-wave:step_4_commit_denylist_and_no_reprint"),
+            ("skills/apply-wave/SKILL.md", r"HARD STOP[^\n]*Execution Plan[^\n]*wait\s+for[^\n]*confirmation", "Proceed to dispatch", "apply-wave:pre_step_1_overlap_and_tier_stop"),
+            ("skills/apply-wave/SKILL.md", r"-\s*\*\*Post-alignment non-echo:\*\*[^\n]*", "- Proceed to authoring.", "apply-wave:step_0_explore_first_gate"),
+            ("skills/apply-wave/SKILL.md", r"-\s*\*\*Post-confirmation non-echo:\*\*[^\n]*", "- Dispatch directly.", "apply-wave:pre_step_1_execution_plan_gate"),
             ("skills/apply-wave/SKILL.md", r"[^\n]*(?:missing|broken)[^\n]*openspec[^\n]*", "openspec fallback", "apply-wave:broken_cli_hard_stops"),
             ("skills/plan-waves/SKILL.md", r"epic-<E>-<short-name>", "change-name", "plan-waves:naming_contract"),
             ("skills/plan-waves/SKILL.md", r"proposal-only", "full-spec", "plan-waves:proposal_only_handoffs"),
             ("skills/plan-waves/SKILL.md", r"--from-session", "--from-none", "plan-waves:decision_tracking_and_promotion"),
+            ("skills/plan-waves/SKILL.md", r"4\.\s*\*\*Post-alignment non-echo:\*\*[^\n]*", "4. Proceed directly.", "plan-waves:tier_1_2_explore_first_gate"),
+            ("skills/plan-waves/SKILL.md", r"Never\s+run\s+(?:`?git\s+add`?\s+or\s+)?`?git\s+commit`?[^\n]*approv[^\n]*", "Run git commit directly", "plan-waves:commit_plan_approval_and_no_reprint"),
+            ("skills/plan-waves/SKILL.md", r"Step\s*4:\s*Simple\s*->\s*auto-commit[^\n]*", "Step 4: Commit", "plan-waves:tier_3_split_step_4_sync"),
         ]
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -343,6 +352,12 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
 
                 # Restore original before next mutation
                 target.write_text(original_text, encoding="utf-8")
+
+    def test_plan_waves_commit_approval_regex_matches_both_phrasings(self) -> None:
+        anchor_patterns = dict(tb._PLAN_WAVES_ANCHORS)["commit_plan_approval_and_no_reprint"]
+        approval_re = dict(anchor_patterns)["mandatory approval before git commit"]
+        self.assertIsNotNone(approval_re.search("Never run `git commit` until the user explicitly approves."))
+        self.assertIsNotNone(approval_re.search("Never run `git add` or `git commit` until the user approves."))
 
 
 class TranscriptIngestionTestCase(unittest.TestCase):
