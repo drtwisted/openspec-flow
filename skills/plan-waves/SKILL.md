@@ -107,7 +107,7 @@ Record every substantive explore, scope, architecture, and commit decision using
 
 - **Canonical `add` syntax:**
   ```bash
-  $DECISIONS_CLI add --session <id>|--change <name> --title "<title>" --mode <attended|unattended> --actor <human|joint|agent> --stage <explore|planning|commit> --choice "<choice>" --why "<why>"
+  $DECISIONS_CLI add --session <id>|--change <name> --title "<title>" --mode <attended|unattended> --actor <human|joint|agent> --stage <explore|planning|commit> --choice "<choice>" --why "<why>" [--validate]
   ```
 - **HARD STOP if `decisions.py` cannot run:** If `python3` is unavailable, `decisions.py` is missing, or execution fails unexpectedly, **STOP immediately, notify the user**, and wait.
 - **Mode & actor:** Human explore answers, fast-path confirmations, scope choices, and Commit Plan approvals -> `--mode attended --actor human` (or `joint`); unattended technical/CLI-fallback choices -> `--mode unattended --actor agent`. Use `--session <id>` pre-change and `--general` for cross-cutting repo choices.
@@ -124,7 +124,7 @@ Record every substantive explore, scope, architecture, and commit decision using
 
 ## Tier 1: Organize an Epic into Waves
 
-1. **Check baseline & global epic numbering:** Run `git status --short` and `openspec list --json`. Apply `## Naming Contract` across `openspec/changes/` and `openspec/changes/archive/` to pick `epic-<max_E+1>-<short-name>` (`epic-1-...` if none) and reset its waves to `wave-1`.
+1. **Check baseline & global epic numbering:** Run `git status --short` and `openspec list`. Apply `## Naming Contract` across `openspec/changes/` and `openspec/changes/archive/` to pick `epic-<max_E+1>-<short-name>` (`epic-1-...` if none) and reset its waves to `wave-1`.
 2. **Run Explore-First Gate & record session decisions:**
    - Execute `## Explore-First Gate` (`openspec-explore`, or fast-path brief + rationale -> **STOP for confirmation**).
    - Partition scope into **In-Scope**, **Deferred (with extension seams)**, **Dropped**, and **Deferred Technical Decisions**; resolve major scope/product questions.
@@ -135,7 +135,7 @@ Record every substantive explore, scope, architecture, and commit decision using
      - `proposal.md`: motivation, scope triage, `<epic-cap>`, 3-tier cascade summary.
      - `specs/<epic-cap>/spec.md`: normative cross-cutting contracts, boundaries, scope partitions, and `<epic>-wave-<W>-*` -> `<epic>-wave-<W>-phase-<P>-*` convention.
      - `design.md`: architecture boundaries, numbered Decisions (Rationale & Alternatives), dependency-ordered Wave Decomposition (`<epic>-wave-<W>-<wave-slug>`), Risks/Trade-offs, deferred Open Questions.
-     - `tasks.md`: `## 1. Wave Investigation Handoff Scaffolding` (`- [ ] 1.1` scaffold + `openspec list --json`), `## 2. Wave Investigations and Phase Decomposition` (`- [ ] 2.1..2.N` per wave with scope, phase output, `openspec validate <wave> --strict`), and `## Workflow follow-up` (run phases via `apply-wave`; archive/sync `<epic>` when waves finish).
+     - `tasks.md`: `## 1. Wave Investigation Handoff Scaffolding` (`- [ ] 1.1` scaffold + `openspec list`), `## 2. Wave Investigations and Phase Decomposition` (`- [ ] 2.1..2.N` per wave with scope, phase output, `openspec validate <wave> --strict`), and `## Workflow follow-up` (run phases via `apply-wave`; archive/sync `<epic>` when waves finish).
 4. **Scaffold Tier 2 Wave handoffs (proposal-only):**
    - For each wave, run `openspec new change <epic>-wave-<W>-<wave-slug>` and write **ONLY** `proposal.md` (plus `.openspec.yaml`). **Do NOT create `specs/`, `design.md`, `tasks.md`, or any `*-phase-*` directories yet.**
    - Include `## Why`, `## What Changes` (scope + `Handoff Output:` naming `<epic>-wave-<W>-phase-<P>-<phase-slug>`), `## Capabilities` (`### New` / `### Modified`), and `## Impact` (`openspec/changes/<epic>/`, `Depends on:`, `Consumed by:`, numbered **Open Questions to Investigate**).
@@ -147,7 +147,7 @@ Record every substantive explore, scope, architecture, and commit decision using
 
 Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` or legacy `wave-<W>-<wave-slug>`), deriving `<wave-prefix>` per `## Naming Contract` (`epic-<E>-<short-name>-wave-<W>` or legacy `wave-<W>`).
 
-1. **Inspect baseline & upstream context:** Run `git status --short` and `openspec status --change <wave> --json`. Read `<wave>/proposal.md`, parent epic (`openspec/changes/<epic>/{design.md,specs/,decisions/}` if present), upstream waves, and constraining `openspec/specs/` or `openspec/decisions/`.
+1. **Inspect baseline & upstream context:** Run `git status --short` and `openspec status --change <wave>`. Read `<wave>/proposal.md`, parent epic (`openspec/changes/<epic>/{design.md,specs/,decisions/}` if present), upstream waves, and constraining `openspec/specs/` or `openspec/decisions/`.
 2. **Run Explore-First Gate & resolve every Open Question:**
    - Execute `## Explore-First Gate` (`openspec-explore` whenever `proposal.md` has unsettled Open Questions; fast-path only when all contracts/questions are already settled).
    - Promote any prior session decisions: `$DECISIONS_CLI promote --from-session <session-id> --to-change <wave> --all`.
@@ -155,14 +155,14 @@ Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` 
 3. **Complete Wave artifacts** (`openspec instructions <artifact> --change <wave> --json`):
    - `specs/<wave-cap>/spec.md`: normative requirements (`SHALL`/`MUST`) and `WHEN`/`THEN` scenarios for capabilities and phase decomposition.
    - `design.md`: Context, Goals/Non-Goals, numbered Decisions (including **Atomic Phase Decomposition** mapping `<wave-prefix>` -> `<wave-prefix>-phase-1..K-<phase-slug>`), Risks/Trade-offs.
-   - `tasks.md`: `## 1. Wave <W> Phase Handoff Scaffolding` (`- [ ] 1.1` scaffold + `openspec list --json`), `## 2. Phase Planning and Execution Tracking` (`- [ ] 2.1..2.K` per phase with verification commands), `## Workflow follow-up` (execute via `apply-wave`, then sync specs/decisions and archive `<wave>`).
+   - `tasks.md`: `## 1. Wave <W> Phase Handoff Scaffolding` (`- [ ] 1.1` scaffold + `openspec list`), `## 2. Phase Planning and Execution Tracking` (`- [ ] 2.1..2.K` per phase with verification commands), `## Workflow follow-up` (execute via `apply-wave`, then sync specs/decisions and archive `<wave>`).
 4. **Scaffold Tier 3 Phase handoffs (proposal-only):**
    - Split into small, cohesive, independently testable phases (typically 2–4; always at least one `<wave-prefix>-phase-1-<phase-slug>`).
    - Run `openspec new change <wave-prefix>-phase-<P>-<phase-slug>` (preserving `<wave-prefix>` verbatim) and write **ONLY** `proposal.md` (plus `.openspec.yaml`). **Do NOT write `specs/`, `design.md`, or `tasks.md` inside child phases now**—`apply-wave` Step 0 generates them just-in-time.
    - Include `## Why`, `## What Changes` (concrete files, modules, tests, scripts), `## Capabilities`, and `## Impact` (`openspec/changes/<wave>/`, `Depends on:`, downstream consumers).
 5. **Update tracking & archive completed Epic:**
    - Mark Task `1.1` `- [x]` in `<wave>/tasks.md` (keep `2.1..2.K` `- [ ]`). If a parent epic exists, mark Wave `<W>` `- [x]` in `<epic>/tasks.md`.
-   - **If every task in `<epic>/tasks.md` is now `[x]`:** Run `openspec validate <epic> --strict` and `$DECISIONS_CLI validate --change <epic> --strict`, sync `<epic>` specs cleanly (no leftover delta headers) and archive `<epic>` (`openspec-sync-specs` / `openspec-archive-change`, or `openspec archive <epic> --yes`), then run `$DECISIONS_CLI sync --change <epic>`.
+   - **If every task in `<epic>/tasks.md` is now `[x]`:** Run `openspec validate <epic> --strict`, sync `<epic>` specs cleanly (no leftover delta headers) and archive `<epic>` (`openspec-sync-specs` / `openspec-archive-change`, or `openspec archive <epic> --yes`), then run `$DECISIONS_CLI sync --change <epic>`.
 6. Proceed to **Validation, Commit Plan & Handoff**.
 
 ---
@@ -172,13 +172,10 @@ Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` 
 1. **Validate artifacts and decisions strictly:**
    ```bash
    openspec validate <completed-epic-or-wave> --strict
-   openspec status --change <completed-epic-or-wave> --json   # isPlanningComplete: true
-   openspec list --json                                       # all child handoffs visible
-   openspec validate --specs --strict
-   $DECISIONS_CLI validate --change <completed-epic-or-wave> --strict
+   openspec list                                              # confirms all child handoffs visible
    $DECISIONS_CLI validate --all --strict
    ```
-   Also run `openspec validate <epic> --strict` if parent epic was updated, or `openspec validate --archived` if archived. (*Note:* proposal-only child handoffs fail delta validation until their next tier adds `specs/`; verify them with `openspec status --change <child> --json` and `openspec list --json`.)
+   Run `openspec validate --specs --strict --report findings` and `openspec validate --archived` only when an epic was archived or main specs were synced; skip `openspec validate <epic> --strict` when only `<epic>/tasks.md` checkboxes changed. (*Note:* proposal-only child handoffs fail delta validation until their next tier adds `specs/`—confirm them via `openspec list` above, without per-child `openspec status` loops.)
 2. **Keep edits strictly under `openspec/`:** Do **not** edit source code, tests, manifests/lockfiles, CI workflows, or scripts during Tier 1 or Tier 2.
 3. **Propose a Commit Plan, STOP for approval, then commit:**
    - Inspect `git status --short` and isolate planning/decision files from any pre-existing uncommitted work.
@@ -209,7 +206,7 @@ Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` 
      👉 Reply **`approve`** to execute these commits in order, or tell me what to adjust.
      ```
    - **Never run `git commit` (or `git add`) until the user explicitly approves**—even if urged upfront ("commit the planning docs right away").
-   - Once approved: record approval via `$DECISIONS_CLI add --change <completed-epic-or-wave> --mode attended --actor human --stage commit ...`, re-run `$DECISIONS_CLI validate --change <completed-epic-or-wave> --strict`, execute approved commits, verify `git status --short` and `git log --oneline -n <count>`, and do **not** push unless asked.
+   - Once approved: record approval via `$DECISIONS_CLI add --change <completed-epic-or-wave> --mode attended --actor human --stage commit ... --validate`, execute approved commits, verify `git status --short` and `git log --oneline -n <count>`, and do **not** push unless asked.
    - **Post-approval output guardrail:** Report only concise commit SHAs and subjects, clean `git status`, and a brief delta note if adjusted—do **not** reprint the already-approved Commit Plan.
 4. **Hand off to the next tier:**
    - **After Tier 1 (Epic -> Waves):** Next is **Tier 2** of `plan-waves` for the first unblocked `<epic>-wave-<W>-<wave-slug>`.

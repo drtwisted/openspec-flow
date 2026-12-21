@@ -50,7 +50,7 @@ Record every substantive decision—**`attended`** (`human`/`joint`) and **`unat
 
 - **Canonical `add` syntax** (referenced by Steps 0, 1, and 4):
   ```bash
-  $DECISIONS_CLI add --change <phase> --title "<title>" --mode <attended|unattended> --actor <human|joint|agent> --stage <explore|planning|dispatch|implementation|verification|commit> --choice "<choice>" --why "<why>"
+  $DECISIONS_CLI add --change <phase> --title "<title>" --mode <attended|unattended> --actor <human|joint|agent> --stage <explore|planning|dispatch|implementation|verification|commit> --choice "<choice>" --why "<why>" [--validate]
   ```
 - **HARD STOP if `decisions.py` cannot run:** If `python3` is unavailable, `decisions.py` is missing, or execution fails unexpectedly, **STOP immediately, notify the user**, and wait. Never skip recording, syncing, or validation.
 - **Mode & actor contract:** Human answers, overrides, approvals, descopes, and substantive directives -> `--mode attended --actor human` (or `joint` when co-designed). Autonomous gate progressions, CLI fallbacks, and agent implementation/commit choices -> `--mode unattended --actor agent`.
@@ -59,17 +59,17 @@ Record every substantive decision—**`attended`** (`human`/`joint`) and **`unat
 ## Step 0: Resolve Phase & Complete Missing Planning Artifacts
 
 1. Identify `<phase>` (`<wave-prefix>-phase-<P>-<phase-slug>`), derive `<wave-prefix>` by stripping `-phase-<P>-<phase-slug>` (`epic-<E>-<short-name>-wave-<W>`, or legacy `wave-<W>`), and resolve the parent wave matching `<wave-prefix>-<wave-slug>` under `openspec/changes/` (excluding `*-phase-*`). If the parent wave is not yet decomposed into `<wave-prefix>-phase-*` handoffs, run **REQUIRED PRECEDING SKILL:** `plan-waves` first. Confirm any `Depends on:` prerequisite phases in `openspec/changes/<parent-wave>/tasks.md` are `[x]`.
-2. Inspect baseline workspace and planning status (`git status --short` and `openspec status --change <phase> --json`), noting any pre-existing uncommitted files to keep isolated in Steps 2 and 4.
+2. Inspect baseline workspace and planning status (`git status --short` and `openspec status --change <phase>`), noting any pre-existing uncommitted files to keep isolated in Steps 2 and 4.
 3. **If `isPlanningComplete` is `false`:**
    - Promote any prior outside-of-change session explore decisions:
      `$DECISIONS_CLI promote --from-session <session-id> --to-change <phase> --all`
    - **Explore-First Gate (Objective Auto-Proceed vs. Mandatory Stop):**
-     - **Auto-proceed (unattended)** ONLY when **ALL** hold: (1) parent wave `design.md` and `specs/` settle all contracts, interfaces/types, and file scope; (2) 0 unsettled open questions; (3) no breaking public API, protocol, or scope change; (4) no new external dependencies. Record via `$DECISIONS_CLI add` (`--mode unattended --actor agent --stage planning`, citing settled parent contracts and 0 open questions) before authoring.
-     - **HARD STOP -> Interactive `openspec-explore`** whenever **ANY** hold: any unsettled open question or conflicting upstream contract; a new external dependency; a breaking public API, schema, or scope change; or ambiguous/missing upstream scope or interface contracts. Run `openspec-explore` to align interactively with the user and record **every** human decision via `$DECISIONS_CLI add` (`--mode attended --actor human` or `joint`, `--stage explore`) before authoring.
+     - **Auto-proceed (unattended)** ONLY when **ALL** hold: (1) parent wave `design.md` and `specs/` settle all contracts, interfaces/types, and file scope; (2) 0 unsettled open questions; (3) no breaking public API, protocol, or scope change; (4) no new external dependencies. Record via `$DECISIONS_CLI add ... --validate` (`--mode unattended --actor agent --stage planning`, citing settled parent contracts and 0 open questions) before authoring.
+     - **HARD STOP -> Interactive `openspec-explore`** whenever **ANY** hold: any unsettled open question or conflicting upstream contract; a new external dependency; a breaking public API, schema, or scope change; or ambiguous/missing upstream scope or interface contracts. Run `openspec-explore` to align interactively with the user and record **every** human decision via `$DECISIONS_CLI add ... --validate` (`--mode attended --actor human` or `joint`, `--stage explore`) before authoring.
      - **Never fabricate an auto-proceed rationale when ambiguity exists.** Upfront urgency never overrides a hard-stop trigger.
      - **Post-alignment non-echo:** Once aligned in `openspec-explore`, record the attended decision(s) and proceed directly to authoring—do **not** reprint already-presented explore option tables or settled trade-offs (emit only a brief delta note if adjusted).
-   - Generate `specs/`, `design.md`, and `tasks.md` (via `openspec-propose` or `openspec instructions <artifact> --change <phase> --json`) grounded in the parent wave, then run `openspec validate <phase> --strict` and `$DECISIONS_CLI validate --change <phase> --strict`.
-4. **If `isPlanningComplete` is `true`:** Promote any prior session decisions, run `openspec validate <phase> --strict` (and `$DECISIONS_CLI validate --change <phase> --strict` if decisions exist), and proceed to Pre-Step 1.
+   - Generate `specs/`, `design.md`, and `tasks.md` (via `openspec-propose` or `openspec instructions <artifact> --change <phase> --json`) grounded in the parent wave, then run `openspec validate <phase> --strict` (plus `$DECISIONS_CLI validate --change <phase> --strict` only if promoted without `add --validate`).
+4. **If `isPlanningComplete` is `true`:** Promote any prior session decisions, run `openspec validate <phase> --strict` (and `$DECISIONS_CLI validate --change <phase> --strict` only if unvalidated decisions exist), and proceed to Pre-Step 1.
 
 ## Step 1: Resolve Execution Plan & Delegate `openspec apply`
 
@@ -81,8 +81,8 @@ Record every substantive decision—**`attended`** (`human`/`joint`) and **`unat
 2. **Dispatch lower-tier `self` implementer subagent(s)** (`invoke_subagent`, `TypeName: "self"`, `Model: "flash"` or `"flash_lite"` — or exact `Hydrogen` model under `/swarm`):
    - Follow `openspec-apply-change` for `<phase>` (or `openspec instructions apply --change <phase> --json` under CLI fallback; stop and report immediately if `openspec` CLI fails).
    - Implement assigned `tasks.md` tasks, marking `- [x]` only after concrete verification passes (in parallel mode, leave `tasks.md` edits to the orchestrator).
-   - Record substantive micro-decisions via `$DECISIONS_CLI add` (`--mode unattended --actor agent --stage implementation`; in parallel mode, report to orchestrator to record sequentially) and any mid-implementation user directive as `--mode attended --actor human --stage implementation`.
-   - Run all project-appropriate local quality and phase checks (formatter, linter, typechecker, full test suite, phase scripts, `openspec validate <phase> --strict`, and `$DECISIONS_CLI validate --change <phase> --strict`).
+   - Record substantive micro-decisions via `$DECISIONS_CLI add ... --validate` (`--mode unattended --actor agent --stage implementation`; serialize via orchestrator in parallel mode) and mid-implementation user directives as `--mode attended --actor human --stage implementation`.
+   - Run local quality and phase checks (formatter, linter, typechecker, tests, phase scripts; run `openspec validate <phase> --strict` only if `proposal.md`/`specs/`/`design.md` changed—Step 2 covers strict decision validation).
    - **Do NOT run `git commit`.** Keep changes uncommitted until Step 4.
 3. **Escalation rule:** Escalate any task/fix to higher-tier (`inherit` / `pro` · `Neon High`) after 2 failed attempts on the same gap.
 
@@ -109,9 +109,9 @@ Enter Step 3 **only after** Step 2 returns `VERDICT: PASS`.
 3. **If final phase (all tasks in `<parent-wave>/tasks.md` are `[x]`):** Run `openspec validate <parent-wave> --strict`, sync `<parent-wave>` delta specs, archive `<parent-wave>`, and run `$DECISIONS_CLI sync --change <parent-wave>`.
 4. **Verify post-archive state:**
    ```bash
-   openspec validate --specs --strict
+   openspec validate --specs --strict --report findings
    openspec validate --archived
-   openspec list --json
+   openspec list
    $DECISIONS_CLI validate --all --strict
    ```
 5. **Still do NOT run `git commit`.**
@@ -148,7 +148,7 @@ Enter Step 3 **only after** Step 2 returns `VERDICT: PASS`.
      ```
 3. **Evaluate the Simple Footprint Auto-Commit Gate:**
    - **Auto-commit locally (unattended)** ONLY when **ALL** hold: (1) Step 2 `VERDICT: PASS` (0 gaps) and Step 3 checks/sync/archive cleanly passed; (2) `git status --short` has **zero** pre-existing/unrelated dirty files; (3) every touched path is strictly inside planned phase source files, related phase tests, and related OpenSpec artifacts (`openspec/changes/`, `openspec/specs/`, `openspec/decisions/`); (4) **NONE** of the denylist triggers below apply; (5) local-only Conventional Commits (never `git push`, tags, amend, or history rewrite).
-     - Before committing, record via `$DECISIONS_CLI add` (`--mode unattended --actor agent --stage commit`, appends to `openspec/decisions/<phase>/`) and run `$DECISIONS_CLI validate --change <phase> --strict`.
+     - Before committing, record via `$DECISIONS_CLI add ... --validate` (`--mode unattended --actor agent --stage commit`, appends to `openspec/decisions/<phase>/`).
    - **HARD STOP -> Present Commit Plan + Unattended Digest and wait for explicit user approval** whenever **ANY** hold:
      - Pre-existing or unrelated dirty files in `git status --short`.
      - Dependency manifests or lockfiles (`package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.toml`, `Cargo.lock`, `pyproject.toml`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `Gemfile*`, `pom.xml`, `build.gradle*`).
@@ -163,7 +163,7 @@ Enter Step 3 **only after** Step 2 returns `VERDICT: PASS`.
        👉 Reply **`approve`** to execute these commits in order, or tell me what to adjust.
        ```
        Never run `git add` or `git commit` before approval on a non-simple Commit Plan—even if urged upfront or mid-session ("wrap it up", "commit everything").
-     - Once approved, record via `$DECISIONS_CLI add` (`--mode attended --actor human --stage commit`) and run `$DECISIONS_CLI validate --change <phase> --strict` **before** committing.
+     - Once approved, record via `$DECISIONS_CLI add ... --validate` (`--mode attended --actor human --stage commit`) **before** committing.
 4. **Execute commits and print branch-appropriate final handoff:**
    - Execute ordered local-only commits (including the Step 4 commit decision in `openspec/decisions/<phase>/`), verify clean `git status --short` and `git log --oneline -n <count>`, and do **not** push or tag unless asked.
    - **If auto-committed (unattended):** Run `$DECISIONS_CLI summary --change <phase> --mode unattended --markdown` and print the executed Commit Plan (with SHAs) alongside the unattended digest.
