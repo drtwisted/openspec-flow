@@ -840,6 +840,401 @@ class DecisionsCliTestCase(unittest.TestCase):
         self.run_cli("validate", "--change", change_name, "--strict")
         self.run_cli("validate", "--all", "--strict")
 
+    def test_summary_auto_compact_threshold_and_verbosity_flags(self) -> None:
+        change = "wave-1-phase-1-core"
+        # Seed 10 decisions (threshold boundary N=10 -> full 1-line rationale bullets)
+        for idx in range(1, 11):
+            mode = "unattended" if idx % 2 == 0 else "attended"
+            actor = "agent" if mode == "unattended" else "human"
+            extra = ["--supersedes", "D-001"] if idx == 2 else None
+            self._add_valid_decision(
+                ["--change", change],
+                title=f"Decision {idx:02d}",
+                mode=mode,
+                actor=actor,
+                stage="planning" if idx <= 5 else "implementation",
+                choice=f"Choice {idx:02d}",
+                why=f"Rationale {idx:02d}",
+                extra=extra,
+            )
+
+        # N=10: default summary shows full rationale and does NOT trigger auto-compact
+        s10 = self.run_cli("summary", "--change", change, "--markdown").stdout
+        self.assertIn("## Decisions Summary", s10)
+        self.assertNotIn("compact; pass --full for rationale", s10)
+        self.assertIn("Rationale 01", s10)
+        self.assertIn("Rationale 10", s10)
+        self.assertIn("[superseded]", s10)
+        self.assertNotIn("[active]", s10)
+        self.assertIn("attended/human", s10)
+
+        # --mode filter omits redundant mode token in non-compact bullets
+        s10_unattended = self.run_cli(
+            "summary", "--change", change, "--mode", "unattended", "--markdown"
+        ).stdout
+        self.assertIn("## Unattended Decisions Digest", s10_unattended)
+        self.assertIn("(planning, agent)", s10_unattended)
+        self.assertNotIn("unattended/agent", s10_unattended)
+
+        # Explicit --compact on N<=10 forces compact 1-line bullets without rationale
+        s10_compact = self.run_cli(
+            "summary", "--change", change, "--markdown", "--compact"
+        ).stdout
+        self.assertIn("compact; pass --full for rationale", s10_compact)
+        self.assertIn("- D-001 (planning) [superseded] Decision 01: Choice 01", s10_compact)
+        self.assertNotIn("Rationale 01", s10_compact)
+
+        # Add 11th decision -> N=11 auto-switches to compact mode
+        self._add_valid_decision(
+            ["--change", change],
+            title="Decision 11",
+            mode="unattended",
+            actor="agent",
+            stage="verification",
+            choice="Choice 11",
+            why="Rationale 11",
+        )
+        s11 = self.run_cli("summary", "--change", change, "--markdown").stdout
+        self.assertIn("(11; compact; pass --full for rationale)", s11)
+        self.assertIn("- D-011 (verification) Decision 11: Choice 11", s11)
+        self.assertNotIn("Rationale 11", s11)
+
+        # Explicit --full on N>10 restores full rationale bullets
+        s11_full = self.run_cli(
+            "summary", "--change", change, "--markdown", "--full"
+        ).stdout
+        self.assertNotIn("compact; pass --full for rationale", s11_full)
+        self.assertIn("Rationale 11", s11_full)
+
+        # Mutual exclusion of --compact and --full
+        self.run_cli(
+            "summary", "--change", change, "--compact", "--full", expect_ok=False
+        )
+
+        # Multi-scope summary includes scope prefix
+        self._add_valid_decision(["--general"], title="General rule", stage="general")
+        s_all = self.run_cli("summary", "--all", "--markdown").stdout
+        self.assertIn("change:wave-1-phase-1-core | D-001", s_all)
+        self.assertIn("general | D-001", s_all)
+
+    def test_list_single_vs_multi_scope_compact_limit_and_active_only(self) -> None:
+        change = "wave-1-phase-1-core"
+        self._add_valid_decision(["--change", change], title="First active", stage="explore")
+        self._add_valid_decision(
+            ["--change", change],
+            title="Superseding second",
+            mode="unattended",
+            actor="agent",
+            stage="planning",
+            extra=["--supersedes", "D-001"],
+        )
+        self._add_valid_decision(
+            ["--change", change],
+            title="Reverted third",
+            stage="implementation",
+            extra=["--status", "reverted"],
+        )
+        self._add_valid_decision(["--general"], title="General item", stage="general")
+
+        # Single-scope list: header once, compact pipe rows, only non-active tagged
+        l_single = self.run_cli("list", "--change", change).stdout
+        lines = l_single.strip().splitlines()
+        self.assertEqual(lines[0], f"Scope: `change:{change}` (3)")
+        self.assertEqual(len(lines), 4)
+        self.assertEqual(lines[1], "D-001 | explore | attended/human | First active [superseded]")
+        self.assertEqual(lines[2], "D-002 | planning | unattended/agent | Superseding second")
+        self.assertEqual(lines[3], "D-003 | implementation | attended/human | Reverted third [reverted]")
+
+        # Single-scope --compact
+        l_single_compact = self.run_cli("list", "--change", change, "--compact").stdout
+        compact_lines = l_single_compact.strip().splitlines()
+        self.assertEqual(compact_lines[0], f"Scope: `change:{change}` (3)")
+        self.assertEqual(compact_lines[1], "D-001 (explore) [superseded] First active")
+        self.assertEqual(compact_lines[2], "D-002 (planning) Superseding second")
+
+        # Multi-scope (--all and implicit all) retains scope prefix per row
+        l_all = self.run_cli("list", "--all").stdout
+        self.assertNotIn("Scope:", l_all)
+        self.assertIn(f"change:{change} | D-002 | planning | unattended/agent | Superseding second", l_all)
+        self.assertIn("general | D-001 | general | attended/human | General item", l_all)
+
+        l_implicit_compact = self.run_cli("list", "--compact").stdout
+        self.assertIn(f"change:{change} | D-001 (explore) [superseded] First active", l_implicit_compact)
+        self.assertIn("general | D-001 (general) General item", l_implicit_compact)
+
+        # --active-only on list and summary
+        l_active = self.run_cli("list", "--change", change, "--active-only").stdout
+        self.assertNotIn("D-001", l_active)
+        self.assertNotIn("D-003", l_active)
+        self.assertIn("D-002", l_active)
+
+        s_active = self.run_cli("summary", "--change", change, "--active-only", "--json").stdout
+        s_active_json = json.loads(s_active)
+        self.assertEqual(s_active_json["count"], 1)
+        self.assertEqual(s_active_json["decisions"][0]["id"], "D-002")
+        self.assertEqual(s_active_json["filters"]["status"], "active")
+
+        # Mutual exclusion of --active-only and --status
+        self.run_cli("list", "--change", change, "--active-only", "--status", "active", expect_ok=False)
+        self.run_cli("summary", "--change", change, "--active-only", "--status", "active", expect_ok=False)
+
+        # --limit normal (no footer when K >= N) vs truncated (footer when K < N)
+        l_exact = self.run_cli("list", "--change", change, "--limit", "3").stdout
+        self.assertNotIn("omitted", l_exact)
+
+        l_trunc = self.run_cli("list", "--change", change, "--limit", "2").stdout
+        self.assertIn("D-001", l_trunc)
+        self.assertIn("D-002", l_trunc)
+        self.assertNotIn("D-003", l_trunc)
+        self.assertIn("1 more decision(s) omitted (showing 2 of 3)", l_trunc)
+
+        s_trunc = self.run_cli("summary", "--change", change, "--markdown", "--limit", "1").stdout
+        self.assertIn("D-001", s_trunc)
+        self.assertNotIn("D-002", s_trunc)
+        self.assertIn("2 more decision(s) omitted (showing 1 of 3)", s_trunc)
+
+        # Invalid --limit <= 0 rejected cleanly
+        for bad_limit in ("0", "-3"):
+            bad_list = self.run_cli("list", "--change", change, "--limit", bad_limit, expect_ok=False)
+            self.assertIn("Invalid --limit", bad_list.stderr)
+            bad_sum = self.run_cli("summary", "--change", change, "--limit", bad_limit, expect_ok=False)
+            self.assertIn("Invalid --limit", bad_sum.stderr)
+
+    def test_add_and_summary_inline_validate(self) -> None:
+        change = "wave-1-phase-1-core"
+        # Default add without --validate omits [valid] and "validated"
+        p_default_text = self.run_cli(
+            "add",
+            "--change",
+            change,
+            "--title",
+            "Default add text",
+            "--mode",
+            "attended",
+            "--actor",
+            "human",
+            "--stage",
+            "planning",
+            "--choice",
+            "A",
+            "--why",
+            "B",
+        ).stdout
+        self.assertNotIn("[valid]", p_default_text)
+
+        p_default_json = json.loads(
+            self.run_cli(
+                "add",
+                "--change",
+                change,
+                "--title",
+                "Default add json",
+                "--mode",
+                "attended",
+                "--actor",
+                "human",
+                "--stage",
+                "planning",
+                "--choice",
+                "A",
+                "--why",
+                "B",
+                "--json",
+            ).stdout
+        )
+        self.assertNotIn("validated", p_default_json)
+
+        # add --validate (text & JSON pass)
+        p_val_text = self.run_cli(
+            "add",
+            "--change",
+            change,
+            "--title",
+            "Validated text add",
+            "--mode",
+            "unattended",
+            "--actor",
+            "agent",
+            "--stage",
+            "implementation",
+            "--choice",
+            "Inline check",
+            "--why",
+            "Avoids extra subprocess",
+            "--validate",
+        ).stdout.strip()
+        self.assertTrue(p_val_text.endswith("[valid]"))
+        self.assertIn(f"openspec/changes/{change}/decisions/D-003-validated-text-add.md", p_val_text)
+
+        p_val_json = json.loads(
+            self.run_cli(
+                "add",
+                "--change",
+                change,
+                "--title",
+                "Validated json add",
+                "--mode",
+                "unattended",
+                "--actor",
+                "agent",
+                "--stage",
+                "verification",
+                "--choice",
+                "Inline json check",
+                "--why",
+                "Schema stays compatible",
+                "--validate",
+                "--json",
+            ).stdout
+        )
+        self.assertTrue(p_val_json["validated"])
+        self.assertTrue(Path(p_val_json["decision"]["file"]).is_absolute())
+
+        # summary --validate passes on clean scope
+        s_ok = self.run_cli("summary", "--change", change, "--markdown", "--validate")
+        self.assertIn("Validated json add", s_ok.stdout)
+
+        # Corrupt scope with stray non-Markdown file AND filename/ID mismatch
+        decisions_dir = self.openspec_dir / "changes" / change / "decisions"
+        stray_file = decisions_dir / "notes.txt"
+        stray_file.write_text("stray", encoding="utf-8")
+
+        # summary --validate fails before printing any summary
+        s_bad = self.run_cli(
+            "summary", "--change", change, "--markdown", "--validate", expect_ok=False
+        )
+        self.assertEqual(s_bad.stdout, "")
+        self.assertIn("Unexpected non-Markdown file 'notes.txt'", s_bad.stderr)
+
+        # add --validate fails reporting the pre-existing violation
+        a_bad = self.run_cli(
+            "add",
+            "--change",
+            change,
+            "--title",
+            "Triggered validation error",
+            "--mode",
+            "unattended",
+            "--actor",
+            "agent",
+            "--stage",
+            "commit",
+            "--choice",
+            "X",
+            "--why",
+            "Y",
+            "--validate",
+            expect_ok=False,
+        )
+        self.assertIn("Unexpected non-Markdown file 'notes.txt'", a_bad.stderr)
+
+        stray_file.unlink()
+        self.run_cli("validate", "--change", change, "--strict")
+
+    def test_concise_repo_relative_mutation_text_and_json_compat(self) -> None:
+        change = "wave-1-phase-1-core"
+        repo_prefix = str(self.repo_root.resolve())
+
+        # add non-JSON uses repo-relative path
+        add_out = self.run_cli(
+            "add",
+            "--change",
+            change,
+            "--title",
+            "Relative add check",
+            "--mode",
+            "attended",
+            "--actor",
+            "human",
+            "--stage",
+            "planning",
+            "--choice",
+            "Rel path",
+            "--why",
+            "Concise output",
+        ).stdout.strip()
+        self.assertIn(f"openspec/changes/{change}/decisions/D-001-relative-add-check.md", add_out)
+        self.assertNotIn(repo_prefix, add_out)
+
+        # update non-JSON uses repo-relative path
+        upd_out = self.run_cli(
+            "update", "D-001", "--change", change, "--why", "Updated rationale"
+        ).stdout.strip()
+        self.assertEqual(
+            upd_out,
+            f"Updated D-001 in openspec/changes/{change}/decisions/D-001-relative-add-check.md",
+        )
+        self.assertNotIn(repo_prefix, upd_out)
+
+        # update --json preserves absolute paths
+        upd_json = json.loads(
+            self.run_cli(
+                "update", "D-001", "--change", change, "--why", "Updated rationale 2", "--json"
+            ).stdout
+        )
+        self.assertTrue(Path(upd_json["decision"]["file"]).is_absolute())
+        self.assertTrue(Path(upd_json["index"]).is_absolute())
+
+        # sync non-JSON is 1 line with repo-relative destination
+        sync_out = self.run_cli("sync", "--change", change).stdout.strip()
+        self.assertEqual(len(sync_out.splitlines()), 1)
+        self.assertEqual(
+            sync_out,
+            f"Synced '{change}' -> openspec/decisions/{change} (copied=1, updated=0, unchanged=0, total=1).",
+        )
+        self.assertNotIn(repo_prefix, sync_out)
+
+        # delete non-JSON uses repo-relative path
+        del_out = self.run_cli("delete", "D-001", "--change", change).stdout.strip()
+        self.assertEqual(
+            del_out,
+            f"Deleted D-001 (openspec/changes/{change}/decisions/D-001-relative-add-check.md)",
+        )
+        self.assertNotIn(repo_prefix, del_out)
+
+        # Already-synced branch (active change has no decisions/ dir, durable store exists)
+        (self.openspec_dir / "changes" / change / "decisions" / "INDEX.md").unlink()
+        (self.openspec_dir / "changes" / change / "decisions").rmdir()
+        already_out = self.run_cli("sync", "--change", change).stdout.strip()
+        self.assertEqual(len(already_out.splitlines()), 1)
+        self.assertEqual(
+            already_out,
+            f"Already synced '{change}' -> openspec/decisions/{change} (1 decision(s)).",
+        )
+        self.assertNotIn(repo_prefix, already_out)
+
+        # promote non-JSON is 1 line (both move and --keep-session)
+        self._add_valid_decision(["--session", "s-rel"], title="Session item 1", stage="explore")
+        self._add_valid_decision(["--session", "s-rel"], title="Session item 2", stage="explore")
+        promo_keep = self.run_cli(
+            "promote",
+            "--from-session",
+            "s-rel",
+            "--to-change",
+            change,
+            "--ids",
+            "D-001",
+            "--keep-session",
+        ).stdout.strip()
+        self.assertEqual(len(promo_keep.splitlines()), 1)
+        self.assertEqual(
+            promo_keep,
+            f"Promoted 1 decision(s) session:s-rel -> change:{change} (D-001->D-001) [kept session].",
+        )
+
+        promo_move = self.run_cli(
+            "promote",
+            "--from-session",
+            "s-rel",
+            "--to-general",
+            "--all",
+        ).stdout.strip()
+        self.assertEqual(len(promo_move.splitlines()), 1)
+        self.assertEqual(
+            promo_move,
+            "Promoted 2 decision(s) session:s-rel -> general (D-001->D-001, D-002->D-002).",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
