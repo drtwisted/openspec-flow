@@ -3,7 +3,7 @@
     "all_passed": true,
     "failed_checks": 0,
     "missing_anchors": [],
-    "passed_checks": 16,
+    "passed_checks": 20,
     "skills": {
       "apply-wave": {
         "checks": [
@@ -51,6 +51,16 @@
             "missing_patterns": [],
             "name": "apply-wave:step_2_asymmetric_verifier_and_full_reverify",
             "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "apply-wave:interactive_gate_prompting",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "apply-wave:conditional_commit_plan_chaining",
+            "passed": true
           }
         ],
         "passed": true
@@ -91,26 +101,36 @@
             "missing_patterns": [],
             "name": "plan-waves:tier_3_split_step_4_sync",
             "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "plan-waves:interactive_gate_prompting",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "plan-waves:conditional_commit_plan_chaining",
+            "passed": true
           }
         ],
         "passed": true
       }
     },
-    "total_checks": 16
+    "total_checks": 20
   },
   "schema_version": "1.0",
   "surface_1_skills": {
-    "cross_skill_overlap_ratio": 0.038223,
-    "cross_skill_shared_shingles": 203,
-    "cross_skill_union_shingles": 5311,
+    "cross_skill_overlap_ratio": 0.073426,
+    "cross_skill_shared_shingles": 428,
+    "cross_skill_union_shingles": 5829,
     "files": [
       {
-        "bytes": 22148,
-        "chars": 22058,
-        "est_tokens": 7500,
-        "intra_file_duplication_ratio": 0.045942,
+        "bytes": 25073,
+        "chars": 24980,
+        "est_tokens": 8365,
+        "intra_file_duplication_ratio": 0.055832,
         "kind": "skill",
-        "lines": 188,
+        "lines": 194,
         "path": "skills/apply-wave/SKILL.md",
         "sections": [
           {
@@ -138,44 +158,52 @@
             "words": 150
           },
           {
-            "bytes": 1196,
-            "chars": 1196,
-            "est_tokens": 386,
+            "bytes": 1298,
+            "chars": 1298,
+            "est_tokens": 415,
             "heading": "OpenSpec Sub-Skill & Availability Policy",
             "lines": 9,
-            "words": 140
+            "words": 154
           },
           {
-            "bytes": 1768,
-            "chars": 1764,
-            "est_tokens": 633,
+            "bytes": 1884,
+            "chars": 1880,
+            "est_tokens": 666,
             "heading": "Decision Tracking Policy (Mandatory Across All Steps)",
             "lines": 12,
-            "words": 184
+            "words": 200
           },
           {
-            "bytes": 2955,
-            "chars": 2953,
-            "est_tokens": 994,
+            "bytes": 1042,
+            "chars": 1038,
+            "est_tokens": 321,
+            "heading": "Interactive Gate Prompting",
+            "lines": 8,
+            "words": 141
+          },
+          {
+            "bytes": 3484,
+            "chars": 3480,
+            "est_tokens": 1143,
             "heading": "Step 0: Resolve Phase & Complete Missing Planning Artifacts",
             "lines": 15,
-            "words": 360
+            "words": 431
           },
           {
-            "bytes": 2229,
-            "chars": 2225,
-            "est_tokens": 756,
+            "bytes": 2490,
+            "chars": 2486,
+            "est_tokens": 829,
             "heading": "Step 1: Resolve Execution Plan & Delegate `openspec apply`",
             "lines": 14,
-            "words": 270
+            "words": 305
           },
           {
-            "bytes": 1926,
-            "chars": 1921,
-            "est_tokens": 661,
+            "bytes": 2211,
+            "chars": 2206,
+            "est_tokens": 742,
             "heading": "Step 2: Independent Task-Completion Verification (Hard Gate)",
             "lines": 11,
-            "words": 241
+            "words": 283
           },
           {
             "bytes": 1081,
@@ -186,12 +214,12 @@
             "words": 124
           },
           {
-            "bytes": 4984,
-            "chars": 4919,
-            "est_tokens": 1723,
+            "bytes": 5574,
+            "chars": 5512,
+            "est_tokens": 1902,
             "heading": "Step 4: Commit Plan Gate (Simple Auto-Commit vs. Mandatory Approval)",
-            "lines": 53,
-            "words": 594
+            "lines": 51,
+            "words": 680
           },
           {
             "bytes": 2104,
@@ -211,17 +239,17 @@
           }
         ],
         "skill": "apply-wave",
-        "total_shingles": 2982,
-        "unique_shingles": 2909,
-        "words": 2744
+        "total_shingles": 3421,
+        "unique_shingles": 3319,
+        "words": 3149
       },
       {
-        "bytes": 20919,
-        "chars": 20847,
-        "est_tokens": 7375,
-        "intra_file_duplication_ratio": 0.048954,
+        "bytes": 23404,
+        "chars": 23331,
+        "est_tokens": 8113,
+        "intra_file_duplication_ratio": 0.061883,
         "kind": "skill",
-        "lines": 233,
+        "lines": 241,
         "path": "skills/plan-waves/SKILL.md",
         "sections": [
           {
@@ -249,28 +277,36 @@
             "words": 133
           },
           {
-            "bytes": 1415,
-            "chars": 1409,
-            "est_tokens": 444,
+            "bytes": 1013,
+            "chars": 1009,
+            "est_tokens": 309,
+            "heading": "Interactive Gate Prompting",
+            "lines": 8,
+            "words": 137
+          },
+          {
+            "bytes": 2143,
+            "chars": 2137,
+            "est_tokens": 652,
             "heading": "Explore-First Gate (Mandatory Before Every Plan)",
             "lines": 9,
-            "words": 182
+            "words": 279
           },
           {
-            "bytes": 878,
-            "chars": 878,
-            "est_tokens": 302,
+            "bytes": 994,
+            "chars": 994,
+            "est_tokens": 335,
             "heading": "OpenSpec Sub-Skill & Availability Policy",
             "lines": 6,
-            "words": 101
+            "words": 117
           },
           {
-            "bytes": 1142,
-            "chars": 1142,
-            "est_tokens": 409,
+            "bytes": 1258,
+            "chars": 1258,
+            "est_tokens": 442,
             "heading": "Decision Tracking Policy (Shared Utility)",
             "lines": 11,
-            "words": 121
+            "words": 137
           },
           {
             "bytes": 421,
@@ -297,12 +333,12 @@
             "words": 380
           },
           {
-            "bytes": 3129,
-            "chars": 3087,
-            "est_tokens": 1044,
+            "bytes": 3641,
+            "chars": 3602,
+            "est_tokens": 1199,
             "heading": "Validation, Commit Plan & Handoff (Both Tiers)",
             "lines": 45,
-            "words": 376
+            "words": 444
           },
           {
             "bytes": 1596,
@@ -322,15 +358,15 @@
           }
         ],
         "skill": "plan-waves",
-        "total_shingles": 2676,
-        "unique_shingles": 2605,
-        "words": 2440
+        "total_shingles": 3038,
+        "unique_shingles": 2938,
+        "words": 2774
       }
     ],
-    "total_bytes": 43067,
-    "total_chars": 42905,
-    "total_est_tokens": 14875,
-    "total_lines": 421
+    "total_bytes": 48477,
+    "total_chars": 48311,
+    "total_est_tokens": 16478,
+    "total_lines": 435
   },
   "surface_2_cli": {
     "static_lifecycle_command_refs": 32,
@@ -421,8 +457,8 @@
     "synthetic_output_total_est_tokens": 4705
   },
   "surface_3_subagents": {
-    "contract_total_bytes": 4155,
-    "contract_total_est_tokens": 1417,
+    "contract_total_bytes": 4701,
+    "contract_total_est_tokens": 1571,
     "pass_to_fail_ratio": 0.4613,
     "simulated_fail_payload": {
       "bytes": 928,
@@ -439,82 +475,82 @@
       "words": 63
     },
     "step_1_contract": {
-      "bytes": 2229,
-      "chars": 2225,
-      "est_tokens": 756,
+      "bytes": 2490,
+      "chars": 2486,
+      "est_tokens": 829,
       "heading": "Step 1: Resolve Execution Plan & Delegate `openspec apply`",
       "lines": 14,
-      "words": 270
+      "words": 305
     },
     "step_2_contract": {
-      "bytes": 1926,
-      "chars": 1921,
-      "est_tokens": 661,
+      "bytes": 2211,
+      "chars": 2206,
+      "est_tokens": 742,
       "heading": "Step 2: Independent Task-Completion Verification (Hard Gate)",
       "lines": 11,
-      "words": 241
+      "words": 283
     }
   },
   "surface_4_gates": {
     "gates": [
       {
-        "bytes": 1727,
-        "chars": 1725,
-        "est_tokens": 555,
+        "bytes": 2256,
+        "chars": 2252,
+        "est_tokens": 704,
         "found": true,
         "has_no_reprint_rule": true,
         "lines": 6,
         "name": "apply-wave:step_0_explore_first_gate",
         "path": "skills/apply-wave/SKILL.md",
-        "words": 220
+        "words": 291
       },
       {
-        "bytes": 931,
-        "chars": 929,
-        "est_tokens": 305,
+        "bytes": 1192,
+        "chars": 1190,
+        "est_tokens": 378,
         "found": true,
         "has_no_reprint_rule": true,
         "lines": 5,
         "name": "apply-wave:pre_step_1_execution_plan_gate",
         "path": "skills/apply-wave/SKILL.md",
-        "words": 115
+        "words": 150
       },
       {
-        "bytes": 4984,
-        "chars": 4919,
-        "est_tokens": 1723,
+        "bytes": 5574,
+        "chars": 5512,
+        "est_tokens": 1902,
         "found": true,
         "has_no_reprint_rule": true,
-        "lines": 53,
+        "lines": 51,
         "name": "apply-wave:step_4_commit_plan_gate",
         "path": "skills/apply-wave/SKILL.md",
-        "words": 594
+        "words": 680
       },
       {
-        "bytes": 1415,
-        "chars": 1409,
-        "est_tokens": 444,
+        "bytes": 2143,
+        "chars": 2137,
+        "est_tokens": 652,
         "found": true,
         "has_no_reprint_rule": true,
         "lines": 9,
         "name": "plan-waves:tier_1_2_explore_first_gate",
         "path": "skills/plan-waves/SKILL.md",
-        "words": 182
+        "words": 279
       },
       {
-        "bytes": 1933,
-        "chars": 1893,
-        "est_tokens": 666,
+        "bytes": 2445,
+        "chars": 2408,
+        "est_tokens": 821,
         "found": true,
         "has_no_reprint_rule": true,
         "lines": 31,
         "name": "plan-waves:tier_1_2_commit_plan_gate",
         "path": "skills/plan-waves/SKILL.md",
-        "words": 225
+        "words": 293
       }
     ],
-    "gates_total_bytes": 10990,
-    "gates_total_est_tokens": 3693,
+    "gates_total_bytes": 13610,
+    "gates_total_est_tokens": 4457,
     "gates_with_no_reprint_rule": 5,
     "gates_without_no_reprint_rule": 0,
     "total_gates": 5

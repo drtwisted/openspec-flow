@@ -95,7 +95,7 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 16 mandatory structural anchors verified.",
+            "PASS: All 20 mandatory structural anchors verified.",
             "PASS/FAIL asymmetry ratio:",
         ):
             self.assertIn(expected, p_md.stdout)
@@ -338,12 +338,20 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             ("skills/apply-wave/SKILL.md", r"5-field\s+return", "summary return", "apply-wave:step_1_2_path_referenced_handoff"),
             ("skills/apply-wave/SKILL.md", r"\[GAP-k\]", "gap item", "apply-wave:step_2_asymmetric_verifier_and_full_reverify"),
             ("skills/apply-wave/SKILL.md", r"full-suite[^\n]*non-delta-only", "delta-only", "apply-wave:step_2_asymmetric_verifier_and_full_reverify"),
+            ("skills/apply-wave/SKILL.md", r"ask_question[^\n]*request_user_input", "free-text prompt", "apply-wave:interactive_gate_prompting"),
+            ("skills/apply-wave/SKILL.md", r"plain-text\s+fallback", "picker only", "apply-wave:interactive_gate_prompting"),
+            ("skills/apply-wave/SKILL.md", r"Terminal actions only", "Free-form options", "apply-wave:interactive_gate_prompting"),
+            ("skills/apply-wave/SKILL.md", r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*<next-change>", "Approve commit only", "apply-wave:conditional_commit_plan_chaining"),
             ("skills/plan-waves/SKILL.md", r"epic-<E>-<short-name>", "change-name", "plan-waves:naming_contract"),
             ("skills/plan-waves/SKILL.md", r"proposal-only", "full-spec", "plan-waves:proposal_only_handoffs"),
             ("skills/plan-waves/SKILL.md", r"--from-session", "--from-none", "plan-waves:decision_tracking_and_promotion"),
             ("skills/plan-waves/SKILL.md", r"4\.\s*\*\*Post-alignment non-echo:\*\*[^\n]*", "4. Proceed directly.", "plan-waves:tier_1_2_explore_first_gate"),
             ("skills/plan-waves/SKILL.md", r"Never\s+run\s+(?:`?git\s+add`?\s+or\s+)?`?git\s+commit`?[^\n]*approv[^\n]*", "Run git commit directly", "plan-waves:commit_plan_approval_and_no_reprint"),
             ("skills/plan-waves/SKILL.md", r"Step\s*4:\s*Simple\s*->\s*auto-commit[^\n]*", "Step 4: Commit", "plan-waves:tier_3_split_step_4_sync"),
+            ("skills/plan-waves/SKILL.md", r"ask_question[^\n]*request_user_input", "free-text prompt", "plan-waves:interactive_gate_prompting"),
+            ("skills/plan-waves/SKILL.md", r"plain-text\s+fallback", "picker only", "plan-waves:interactive_gate_prompting"),
+            ("skills/plan-waves/SKILL.md", r"Terminal actions only", "Free-form options", "plan-waves:interactive_gate_prompting"),
+            ("skills/plan-waves/SKILL.md", r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*<next-change>", "Approve commit only", "plan-waves:conditional_commit_plan_chaining"),
         ]
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -380,6 +388,16 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         approval_re = dict(anchor_patterns)["mandatory approval before git commit"]
         self.assertIsNotNone(approval_re.search("Never run `git commit` until the user explicitly approves."))
         self.assertIsNotNone(approval_re.search("Never run `git add` or `git commit` until the user approves."))
+
+    def test_native_interactive_gate_anchors_pass_for_both_skills(self) -> None:
+        report = tb.run_benchmark(REPO_ROOT)
+        inv = report["effectiveness_invariants"]
+        self.assertTrue(inv["all_passed"], msg=inv["missing_anchors"])
+        self.assertEqual(inv["total_checks"], 20)
+        for skill_name in ("apply-wave", "plan-waves"):
+            checks = {c["name"]: c for c in inv["skills"][skill_name]["checks"]}
+            self.assertTrue(checks[f"{skill_name}:interactive_gate_prompting"]["passed"])
+            self.assertTrue(checks[f"{skill_name}:conditional_commit_plan_chaining"]["passed"])
 
 
 class TranscriptIngestionTestCase(unittest.TestCase):

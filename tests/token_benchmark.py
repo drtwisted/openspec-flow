@@ -172,6 +172,33 @@ _APPLY_WAVE_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
             ),
         ),
     ),
+    (
+        "interactive_gate_prompting",
+        (
+            ("Interactive Gate Prompting policy", re.compile(r"Interactive Gate Prompting", re.IGNORECASE)),
+            (
+                "native interactive question tool preference",
+                re.compile(r"ask_question[^\n]*AskUserQuestion[^\n]*question[^\n]*request_user_input"),
+            ),
+            ("plain-text fallback", re.compile(r"plain-text\s+fallback", re.IGNORECASE)),
+            ("terminal-action framing", re.compile(r"Terminal actions only", re.IGNORECASE)),
+            ("(Recommended) option 1 prefix", re.compile(r"\(Recommended\)")),
+        ),
+    ),
+    (
+        "conditional_commit_plan_chaining",
+        (
+            (
+                "conditional next-change chaining option",
+                re.compile(r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*<next-change>"),
+            ),
+            (
+                "final-commit fallback without chaining",
+                re.compile(r"\(Recommended\)\s*Approve\s*and\s*commit\s*locally"),
+            ),
+            ("leave uncommitted terminal option", re.compile(r"Leave\s+changes\s+uncommitted\s+for\s+now")),
+        ),
+    ),
 )
 
 _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (
@@ -251,6 +278,33 @@ _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
                     re.IGNORECASE,
                 ),
             ),
+        ),
+    ),
+    (
+        "interactive_gate_prompting",
+        (
+            ("Interactive Gate Prompting policy", re.compile(r"Interactive Gate Prompting", re.IGNORECASE)),
+            (
+                "native interactive question tool preference",
+                re.compile(r"ask_question[^\n]*AskUserQuestion[^\n]*question[^\n]*request_user_input"),
+            ),
+            ("plain-text fallback", re.compile(r"plain-text\s+fallback", re.IGNORECASE)),
+            ("terminal-action framing", re.compile(r"Terminal actions only", re.IGNORECASE)),
+            ("(Recommended) option 1 prefix", re.compile(r"\(Recommended\)")),
+        ),
+    ),
+    (
+        "conditional_commit_plan_chaining",
+        (
+            (
+                "conditional next-change chaining option",
+                re.compile(r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*<next-change>"),
+            ),
+            (
+                "final-commit fallback without chaining",
+                re.compile(r"\(Recommended\)\s*Approve\s*and\s*commit\s*locally"),
+            ),
+            ("leave uncommitted terminal option", re.compile(r"Leave\s+changes\s+uncommitted\s+for\s+now")),
         ),
     ),
 )
