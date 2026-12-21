@@ -1,0 +1,16 @@
+# Tasks
+
+## 1. Interactive Gate Non-Echo Guardrails & Benchmark Hardening
+
+- [x] 1.1 Add concise post-alignment/post-confirmation non-echo guardrails (preserving brief delta notes for user-requested adjustments) to the 3 uncovered interactive gates: `skills/apply-wave/SKILL.md` Step 0 (`Explore-First Gate`) and Step 1 (`Pre-Step 1 Hybrid Execution Plan`), plus `skills/plan-waves/SKILL.md` `Explore-First Gate` item 4; verify `python3 tests/token_benchmark.py --json` reports `gates_without_no_reprint_rule == 0` (`5/5` gates `has_no_reprint_rule: true`) and `python3 tests/token_benchmark.py --check` passes against the Wave 1 baseline
+- [x] 1.2 Harden `tests/token_benchmark.py` (broaden `plan-waves` `commit_plan_approval_and_no_reprint` approval regex to cover both `Never run \`git commit\`` and `Never run \`git add\` or \`git commit\``, enforce `gates_without_no_reprint_rule == 0` inside `evaluate_check` so stripping any gate's non-echo rule fails `--check`, and add `apply-wave:pre_step_1_overlap_and_tier_stop` and `plan-waves:tier_3_split_step_4_sync` anchors for 14 total) and update `tests/test_token_benchmark.py` (14 anchors check, `gates_without_no_reprint_rule == 0`, assert all 5 gates `True`, and add negative mutation tests proving stripping any of the 3 new non-echo rules, the hardened `plan-waves` Commit Plan approval rule, or either new structural anchor fails `--check`); verify `python3 tests/token_benchmark.py --check` passes against the Wave 1 baseline and `python3 -m unittest discover -s tests -v` passes
+
+## 2. Baseline Refresh, Audit Report & Integrated Verification
+
+- [x] 2.1 After verifying `--check` passes against the Wave 1 baseline, refresh `docs/benchmarks/token-baseline.json` via `python3 tests/token_benchmark.py --write-baseline docs/benchmarks/token-baseline.json` and append Wave 2 before/after metrics (all 4 surfaces, per-skill duplication/overlap, 5/5 gate non-echo coverage, and 14/14 hardened anchors) to `docs/benchmarks/token-audit.md`; verify `python3 tests/token_benchmark.py --check` passes against the refreshed Wave 2 baseline
+- [x] 2.2 Run full integrated verification suite and confirm all exit 0: `python3 tests/token_benchmark.py --check`, `python3 -m unittest discover -s tests -v`, `python3 skills/apply-wave/scripts/test_decisions.py`, `python3 scripts/sync_plugin.py --root .`, `python3 scripts/validate_plugin.py --root . --strict`, `python3 scripts/package_codex.py --root . --check`, `openspec validate epic-1-token-efficiency-wave-2-phase-2-gate-non-echo-and-baseline-refresh --strict`, and `python3 skills/apply-wave/scripts/decisions.py validate --change epic-1-token-efficiency-wave-2-phase-2-gate-non-echo-and-baseline-refresh --strict`
+
+## Workflow follow-up
+
+- Run Step 2 independent verification on `epic-1-token-efficiency-wave-2-phase-2-gate-non-echo-and-baseline-refresh` against all `wave-execution-autonomy` and `wave-naming-convention` requirements.
+- After `VERDICT: PASS`, sync specs, archive Phase 2, sync Phase 2 decisions, tick task 2.2 in `epic-1-token-efficiency-wave-2-skill-prompt-compaction/tasks.md`, validate/sync/archive parent Wave 2 (`epic-1-token-efficiency-wave-2-skill-prompt-compaction`), and complete Step 4 Commit Plan gate.

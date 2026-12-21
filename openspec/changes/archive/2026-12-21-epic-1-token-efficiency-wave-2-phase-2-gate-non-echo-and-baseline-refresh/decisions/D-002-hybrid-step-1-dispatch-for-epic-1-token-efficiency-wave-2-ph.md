@@ -1,0 +1,16 @@
+---
+id: D-002
+title: Hybrid Step 1 dispatch for epic-1-token-efficiency-wave-2-phase-2-gate-non-echo-and-baseline-refresh
+mode: unattended
+actor: agent
+stage: dispatch
+status: active
+scope: change:epic-1-token-efficiency-wave-2-phase-2-gate-non-echo-and-baseline-refresh
+created_at: 2026-12-21T09:47:08Z
+---
+
+## Choice
+Single lower-tier self implementer (flash / Hydrogen High) via invoke_subagent for tasks 1.1, 1.2, 2.1, and 2.2
+
+## Why
+tasks.md passed strict validation with 4 sequential dependent tasks (<= 5) touching skills, benchmark harness/tests, and Wave 2 baseline/audit docs under default model tiers
