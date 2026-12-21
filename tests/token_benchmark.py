@@ -151,6 +151,27 @@ _APPLY_WAVE_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
             ),
         ),
     ),
+    (
+        "step_1_2_path_referenced_handoff",
+        (
+            ("concrete path context boundary", re.compile(r"concrete\s+path", re.IGNORECASE)),
+            ("never-paste spec/design prose rule", re.compile(r"never\s+paste[^\n]*prose", re.IGNORECASE)),
+            ("5-field Step 1 return schema", re.compile(r"5-field\s+return", re.IGNORECASE)),
+            ("Blockers return field", re.compile(r"\bBlockers\b")),
+        ),
+    ),
+    (
+        "step_2_asymmetric_verifier_and_full_reverify",
+        (
+            ("compact plain-key PASS", re.compile(r"Plain\s+`?Key:`?\s+lines", re.IGNORECASE)),
+            ("no Markdown prose tables on PASS", re.compile(r"no\s+Markdown[^\n]*tables", re.IGNORECASE)),
+            ("structured [GAP-k] FAIL schema", re.compile(r"\[GAP-k\]")),
+            (
+                "mandatory full-suite non-delta-only re-verification",
+                re.compile(r"full-suite[^\n]*non-delta-only", re.IGNORECASE),
+            ),
+        ),
+    ),
 )
 
 _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (
@@ -542,52 +563,31 @@ def _find_section(sections: list[dict[str, Any]], heading_prefix: re.Pattern[str
 def _build_simulated_verifier_payloads() -> tuple[str, str]:
     sim_pass = "\n".join(
         [
-            "## Independent Verification Audit",
-            "",
-            "| Task | Status | Evidence |",
-            "| --- | --- | --- |",
-            "| 1.1 | PASS | Core implementation present and deterministic |",
-            "| 1.2 | PASS | CLI modes and invariants verified on fixtures |",
-            "| 1.3 | PASS | Edge cases and error handling covered |",
-            "| 2.1 | PASS | Unit test suite executed with zero skipped assertions |",
-            "| 2.2 | PASS | Strict validation checks exited 0 |",
-            "",
-            "**Decision Tracking Audit:** `decisions.py validate --change bench-phase --strict` exited 0 (5 decisions valid, INDEX.md up to date).",
-            "",
-            "**Commands Run:**",
-            "- `python3 -m unittest discover -s tests -v` -> exit 0",
-            "- `openspec validate bench-phase --strict` -> exit 0",
-            "- `python3 skills/apply-wave/scripts/decisions.py validate --change bench-phase --strict` -> exit 0",
-            "",
-            "**Gaps:** None",
-            "",
+            "Tasks: 5/5 PASS (1.1, 1.2, 1.3, 2.1, 2.2)",
+            "Specs: 4/4 requirements PASS",
+            "Workspace: git status/diff clean (planned scope only)",
+            "Decisions: decisions.py validate --change bench-phase --strict -> exit 0 (5/5 valid; INDEX.md fresh)",
+            "Checks:",
+            "- python3 -m unittest discover -s tests -v -> exit 0",
+            "- openspec validate bench-phase --strict -> exit 0",
+            "- decisions.py validate --strict -> exit 0",
+            "Gaps: None",
             "VERDICT: PASS",
         ]
     )
 
     sim_fail = "\n".join(
         [
-            "## Independent Verification Audit",
-            "",
-            "| Task | Status | Evidence |",
-            "| --- | --- | --- |",
-            "| 1.1 | PASS | Core estimator matches spec formula |",
-            "| 1.2 | FAIL | Missing `--transcript` error exit on unreadable path |",
-            "| 1.3 | PASS | Baseline write creates parent directories |",
-            "| 2.1 | FAIL | Missing unit test for +2%..+5% warning band |",
-            "| 2.2 | PASS | Strict OpenSpec validation passed |",
-            "",
-            "**Decision Tracking Audit:** `decisions.py validate --change bench-phase --strict` exited 0 (4 decisions valid).",
-            "",
-            "**Commands Run:**",
-            "- `python3 -m unittest discover -s tests -v` -> exit 1 (1 assertion failed)",
-            "- `openspec validate bench-phase --strict` -> exit 0",
-            "- `python3 skills/apply-wave/scripts/decisions.py validate --change bench-phase --strict` -> exit 0",
-            "",
-            "**Verified Gaps & Retry Context:**",
-            "1. `tests/token_benchmark.py`: missing transcript path prints traceback instead of clean stderr error + exit 1.",
-            "2. `tests/test_token_benchmark.py`: add explicit regression test verifying +3% delta warns and exits 0.",
-            "",
+            "Tasks: 3/5 PASS (1.1, 1.3, 2.2); 2/5 FAIL (1.2, 2.1)",
+            "Specs: 2/4 requirements PASS; 2/4 FAIL",
+            "Workspace: 2 modified files in planned scope",
+            "Decisions: decisions.py validate --change bench-phase --strict -> exit 0 (4/4 valid)",
+            "Checks:",
+            "- python3 -m unittest discover -s tests -v -> exit 1 (1 assertion failed)",
+            "- openspec validate bench-phase --strict -> exit 0",
+            "- decisions.py validate --change bench-phase --strict -> exit 0",
+            "[GAP-1] 1.2 / CLI error exit | tests/token_benchmark.py:815 | Expected stderr error + exit 1 on missing --transcript, observed traceback | Catch OSError and print clean stderr message before return 1 | python3 tests/token_benchmark.py --transcript /missing.jsonl",
+            "[GAP-2] 2.1 / Warning band test | tests/test_token_benchmark.py:248 | Missing explicit +3% delta warning test | Add fixture test verifying +3.5% delta prints WARNING and exits 0 | python3 -m unittest tests/test_token_benchmark.py -v",
             "VERDICT: FAIL",
         ]
     )
@@ -614,6 +614,11 @@ def analyze_surface_3_subagents(skill_sections: dict[str, list[dict[str, Any]]])
     sim_pass_text, sim_fail_text = _build_simulated_verifier_payloads()
     sim_pass_metrics = measure_text(sim_pass_text)
     sim_fail_metrics = measure_text(sim_fail_text)
+    pass_to_fail_ratio = (
+        round(sim_pass_metrics["est_tokens"] / sim_fail_metrics["est_tokens"], 4)
+        if sim_fail_metrics["est_tokens"] > 0
+        else 0.0
+    )
 
     return {
         "step_1_contract": step_1_metrics,
@@ -622,6 +627,7 @@ def analyze_surface_3_subagents(skill_sections: dict[str, list[dict[str, Any]]])
         "contract_total_est_tokens": step_1_metrics["est_tokens"] + step_2_metrics["est_tokens"],
         "simulated_pass_payload": sim_pass_metrics,
         "simulated_fail_payload": sim_fail_metrics,
+        "pass_to_fail_ratio": pass_to_fail_ratio,
     }
 
 
@@ -1055,6 +1061,7 @@ def render_markdown_report(report: dict[str, Any], check_result: dict[str, Any] 
             f"- **Contract total:** {s3['contract_total_bytes']} bytes, {s3['contract_total_est_tokens']} est_tokens",
             f"- **Simulated PASS payload:** {s3['simulated_pass_payload']['bytes']} bytes, {s3['simulated_pass_payload']['est_tokens']} est_tokens",
             f"- **Simulated FAIL payload:** {s3['simulated_fail_payload']['bytes']} bytes, {s3['simulated_fail_payload']['est_tokens']} est_tokens",
+            f"- **PASS/FAIL asymmetry ratio:** {s3['pass_to_fail_ratio']:.4f} ({s3['pass_to_fail_ratio'] * 100:.2f}%)",
             "",
             "## Surface 4: Interactive Gates",
             "",

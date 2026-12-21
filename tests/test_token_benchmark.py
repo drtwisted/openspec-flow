@@ -95,7 +95,8 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 14 mandatory structural anchors verified.",
+            "PASS: All 16 mandatory structural anchors verified.",
+            "PASS/FAIL asymmetry ratio:",
         ):
             self.assertIn(expected, p_md.stdout)
 
@@ -168,6 +169,24 @@ class FourSurfacesTestCase(unittest.TestCase):
         )
         self.assertGreater(s3["simulated_pass_payload"]["est_tokens"], 0)
         self.assertGreater(s3["simulated_fail_payload"]["est_tokens"], 0)
+        self.assertLess(
+            s3["simulated_pass_payload"]["est_tokens"],
+            s3["simulated_fail_payload"]["est_tokens"],
+        )
+        expected_ratio = round(
+            s3["simulated_pass_payload"]["est_tokens"] / s3["simulated_fail_payload"]["est_tokens"],
+            4,
+        )
+        self.assertEqual(s3["pass_to_fail_ratio"], expected_ratio)
+        self.assertLessEqual(s3["pass_to_fail_ratio"], 0.55)
+
+        sim_pass_text, sim_fail_text = tb._build_simulated_verifier_payloads()
+        self.assertNotIn("| --- |", sim_pass_text)
+        self.assertIn("VERDICT: PASS", sim_pass_text)
+        self.assertNotIn("| --- |", sim_fail_text)
+        self.assertIn("[GAP-1]", sim_fail_text)
+        self.assertIn("[GAP-2]", sim_fail_text)
+        self.assertIn("VERDICT: FAIL", sim_fail_text)
 
     def test_surface_4_gates_and_no_reprint_detection(self) -> None:
         s4 = self.report["surface_4_gates"]
@@ -316,6 +335,9 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             ("skills/apply-wave/SKILL.md", r"-\s*\*\*Post-alignment non-echo:\*\*[^\n]*", "- Proceed to authoring.", "apply-wave:step_0_explore_first_gate"),
             ("skills/apply-wave/SKILL.md", r"-\s*\*\*Post-confirmation non-echo:\*\*[^\n]*", "- Dispatch directly.", "apply-wave:pre_step_1_execution_plan_gate"),
             ("skills/apply-wave/SKILL.md", r"[^\n]*(?:missing|broken)[^\n]*openspec[^\n]*", "openspec fallback", "apply-wave:broken_cli_hard_stops"),
+            ("skills/apply-wave/SKILL.md", r"5-field\s+return", "summary return", "apply-wave:step_1_2_path_referenced_handoff"),
+            ("skills/apply-wave/SKILL.md", r"\[GAP-k\]", "gap item", "apply-wave:step_2_asymmetric_verifier_and_full_reverify"),
+            ("skills/apply-wave/SKILL.md", r"full-suite[^\n]*non-delta-only", "delta-only", "apply-wave:step_2_asymmetric_verifier_and_full_reverify"),
             ("skills/plan-waves/SKILL.md", r"epic-<E>-<short-name>", "change-name", "plan-waves:naming_contract"),
             ("skills/plan-waves/SKILL.md", r"proposal-only", "full-spec", "plan-waves:proposal_only_handoffs"),
             ("skills/plan-waves/SKILL.md", r"--from-session", "--from-none", "plan-waves:decision_tracking_and_promotion"),
