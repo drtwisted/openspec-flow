@@ -42,7 +42,7 @@ Step 0 [Neon High]: Resolve parent wave -> if planning incomplete: Explore Gate 
    - Fall back automatically to `openspec` CLI (`openspec instructions <artifact|apply|archive> --change <phase> --json`, `openspec archive <phase> --yes`, `openspec validate ... --strict`) without pausing for user confirmation.
    - Record an `unattended` (`actor: agent`) decision via `$DECISIONS_CLI` documenting the missing/unreadable skill and active CLI fallback.
    - Enforce all inline gates (Explore-First Gate, clean spec sync without leftover delta headers, decision tracking/validation, Step 2 verification) and explicitly notify Step 1 subagents to follow `openspec instructions apply --change <phase> --json`.
-3. **Missing or broken `openspec` CLI (HARD STOP):** If `openspec` is missing, broken, or fails unexpectedly, **STOP immediately, notify the user**, and wait for direction. Never fake validation, spec sync, or archiving.
+3. **Missing or broken `openspec` CLI (HARD STOP):** If `openspec` is missing, broken, or fails unexpectedly, **STOP immediately, notify the user**, and prompt via native picker (plain-text fallback): `(Recommended) Retry after I fix the environment` / `Stop workflow here`. Never fake validation, spec sync, or archiving.
 
 ## Decision Tracking Policy (Mandatory Across All Steps)
 
@@ -52,9 +52,17 @@ Record every substantive decision—**`attended`** (`human`/`joint`) and **`unat
   ```bash
   $DECISIONS_CLI add --change <phase> --title "<title>" --mode <attended|unattended> --actor <human|joint|agent> --stage <explore|planning|dispatch|implementation|verification|commit> --choice "<choice>" --why "<why>" [--validate]
   ```
-- **HARD STOP if `decisions.py` cannot run:** If `python3` is unavailable, `decisions.py` is missing, or execution fails unexpectedly, **STOP immediately, notify the user**, and wait. Never skip recording, syncing, or validation.
+- **HARD STOP if `decisions.py` cannot run:** If `python3` is unavailable, `decisions.py` is missing, or execution fails unexpectedly, **STOP immediately, notify the user**, and prompt via native picker (plain-text fallback): `(Recommended) Retry after I fix the environment` / `Stop workflow here`. Never skip recording, syncing, or validation.
 - **Mode & actor contract:** Human answers, overrides, approvals, descopes, and substantive directives -> `--mode attended --actor human` (or `joint` when co-designed). Autonomous gate progressions, CLI fallbacks, and agent implementation/commit choices -> `--mode unattended --actor agent`.
 - **Scopes & concurrency:** Active phases stage in `openspec/changes/<phase>/decisions/`; post-archive `--change <phase>` writes to durable `openspec/decisions/<phase>/`. Prior explore sessions use `--session <session-id>` (`openspec/decisions/_sessions/<session-id>/`, promoted via `promote`); repo-wide choices use `--general` (`openspec/decisions/_general/`). In parallel Step 1, report micro-decisions to the orchestrator (or serialize `add` calls) so `D-NNN` IDs never race.
+
+## Interactive Gate Prompting
+
+Prefer the harness's native interactive question tool (`ask_question`, `AskUserQuestion`, `question`, `request_user_input`) at every mandatory human gate and hard stop; fall back to a concise plain-text prompt with the same choices when headless or no picker tool is available.
+
+1. **Same-turn render-before-ask:** Render the full Execution Plan, trade-offs, `[GAP-k]` summary, or Commit Plan + unattended digest in the message body directly above the picker—never stuff prose into option strings.
+2. **Terminal actions only:** Present 2–4 unnumbered concrete workflow outcomes (never bare `Yes`/`No` or two-turn `"Adjust..."` labels). Prefix `(Recommended)` on option 1; omit manual `"Other"` options and `"select all that apply"` wording; hint in the question text that built-in `Other` accepts single-turn adjustments.
+3. **Track & don't echo:** Record every selection or `Other` adjustment via `$DECISIONS_CLI add ... --mode attended --actor human` (or `joint`) and obey post-selection Non-Echo rules.
 
 ## Step 0: Resolve Phase & Complete Missing Planning Artifacts
 
@@ -65,7 +73,7 @@ Record every substantive decision—**`attended`** (`human`/`joint`) and **`unat
      `$DECISIONS_CLI promote --from-session <session-id> --to-change <phase> --all`
    - **Explore-First Gate (Objective Auto-Proceed vs. Mandatory Stop):**
      - **Auto-proceed (unattended)** ONLY when **ALL** hold: (1) parent wave `design.md` and `specs/` settle all contracts, interfaces/types, and file scope; (2) 0 unsettled open questions; (3) no breaking public API, protocol, or scope change; (4) no new external dependencies. Record via `$DECISIONS_CLI add ... --validate` (`--mode unattended --actor agent --stage planning`, citing settled parent contracts and 0 open questions) before authoring.
-     - **HARD STOP -> Interactive `openspec-explore`** whenever **ANY** hold: any unsettled open question or conflicting upstream contract; a new external dependency; a breaking public API, schema, or scope change; or ambiguous/missing upstream scope or interface contracts. Run `openspec-explore` to align interactively with the user and record **every** human decision via `$DECISIONS_CLI add ... --validate` (`--mode attended --actor human` or `joint`, `--stage explore`) before authoring.
+     - **HARD STOP -> Interactive `openspec-explore`** whenever **ANY** hold: any unsettled open question or conflicting upstream contract; a new external dependency; a breaking public API, schema, or scope change; or ambiguous/missing upstream scope or interface contracts. Render grounded findings, trade-offs, and recommendations in the message body, then resolve open questions via `openspec-explore` and the native picker (plain-text fallback) using **dependency-aware batching**: ask blocking questions first, batch up to 3–4 independent open questions in one picker call (`(Recommended)` on each grounded default, multi-select where supported for scope checklists, built-in `Other` hint for adjustments). Record **every** human decision via `$DECISIONS_CLI add ... --validate` (`--mode attended --actor human` or `joint`, `--stage explore`) and proceed **directly to authoring** once all open questions are resolved cleanly without an extra confirmation turn (pause again only if an answer opens new trade-offs).
      - **Never fabricate an auto-proceed rationale when ambiguity exists.** Upfront urgency never overrides a hard-stop trigger.
      - **Post-alignment non-echo:** Once aligned in `openspec-explore`, record the attended decision(s) and proceed directly to authoring—do **not** reprint already-presented explore option tables or settled trade-offs (emit only a brief delta note if adjusted).
    - Generate `specs/`, `design.md`, and `tasks.md` (via `openspec-propose` or `openspec instructions <artifact> --change <phase> --json`) grounded in the parent wave, then run `openspec validate <phase> --strict` (plus `$DECISIONS_CLI validate --change <phase> --strict` only if promoted without `add --validate`).
@@ -76,7 +84,7 @@ Record every substantive decision—**`attended`** (`human`/`joint`) and **`unat
 1. **Pre-Step 1 Execution Plan (Auto-Dispatch vs. Stop):**
    - **Split:** `<= 5` sequential tasks -> 1 lower-tier `self` (`flash`; `flash_lite` for trivial tasks). `> 5` tasks or independent tracks -> parallel `self` subagents with disjoint file scopes (orchestrator ticks `tasks.md`).
    - **Auto-dispatch** when `tasks.md` passed `openspec validate <phase> --strict`, scopes/order are unambiguous, and no unrequested tier overrides apply; record `$DECISIONS_CLI add` (`unattended`/`agent`, `dispatch`) first.
-   - **HARD STOP -> Present Execution Plan and wait for user confirmation** on overlapping files, ambiguous ordering, unrequested tier overrides, or review requests (split, task IDs, mechanism, tier/effort); record `attended`/`human|joint` `dispatch` decision first.
+   - **HARD STOP -> Present Execution Plan and wait for user confirmation** on overlapping files, ambiguous ordering, unrequested tier overrides, or review requests (split, task IDs, mechanism, tier/effort). Render the Execution Plan in the message body and prompt via native picker (plain-text fallback; hint built-in `Other` for adjustments): `(Recommended) Dispatch as planned` / `Run sequentially with single lower-tier implementer` / `Hold before implementation`; record `attended`/`human|joint` `dispatch` decision first.
    - **Post-confirmation non-echo:** Once confirmed, dispatch directly—do **not** reprint the approved Execution Plan (brief delta only if adjusted).
 2. **Dispatch lower-tier `self` implementer(s)** (`flash`/`flash_lite`, or `Hydrogen` under `/swarm`):
    - **Context boundary:** Inline only `<phase>`, task IDs, disjoint file paths, active CLI fallback notice, current `[GAP-k]` retries, and non-disk user directives; pass `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/}` and parent-wave `design.md`/`tasks.md` by concrete path only—never paste spec/design prose.
@@ -93,7 +101,7 @@ Self-review and urgency never substitute for Step 2.
 2. Pass `<phase>`, CLI fallback/non-disk directives inline, and paths `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/,decisions/}` + `<parent-wave>/tasks.md` (never paste prose). Verifier must inspect `git status --short`, `git diff`, and untracked files, **freshly run** all checks + strict decision validation, and return:
    - **`VERDICT: PASS`:** Plain `Key:` lines only (no Markdown prose tables or raw stdout): `Tasks: N/N PASS (comma-separated IDs)`, `Specs: M/M requirements PASS`, `Workspace:` cleanliness, `Decisions: decisions.py validate --change <phase> --strict -> exit 0 (K/K valid; completeness)`, `Checks:` `<cmd> -> exit 0`, `Gaps: None`, `VERDICT: PASS`.
    - **`VERDICT: FAIL`:** Omit PASS-row tables; report `Tasks:`/`Specs:` counts/IDs, `Decisions:`, `Checks:`, `[GAP-k] <task/req> | <file:line> | <expected vs observed> | <minimal fix hint> | <verify cmd>`, and `VERDICT: FAIL`.
-3. **If `VERDICT: FAIL`:** Pass fix subagent only `attempt N of 2` (escalate to `Neon High`/`inherit` after 2 failures on same gap), current `[GAP-k]` bullets, affected files, and artifact paths—zero prior attempt logs—then dispatch a **fresh independent higher-tier `self` verifier** for mandatory **full-suite** (non-delta-only) re-verification on the final working tree until `VERDICT: PASS`. Never unilaterally descope (needs user confirmation, `openspec-update-change`, `attended`/`human` `verification` decision, strict re-validation, and re-verification).
+3. **If `VERDICT: FAIL`:** Pass fix subagent only `attempt N of 2` (escalate to `Neon High`/`inherit` after 2 failures on same gap), current `[GAP-k]` bullets, affected files, and artifact paths—zero prior attempt logs—then dispatch a **fresh independent higher-tier `self` verifier** for mandatory **full-suite** (non-delta-only) re-verification on the final working tree until `VERDICT: PASS`. Never unilaterally descope (on 2-fail escalation or descope choice, render `[GAP-k]` / trade-offs and prompt via native picker with plain-text fallback and built-in `Other` hint: `(Recommended) Escalate to higher-tier model and retry` / `Descope failing item and update OpenSpec` / `Stop here for manual takeover`; descope still requires `openspec-update-change`, `attended`/`human` `verification` decision, strict re-validation, and re-verification).
 4. Never enter Step 3 until fresh `VERDICT: PASS`; re-run Step 2 if any code/spec file changes afterward.
 
 ## Step 3: Sync Specs, Archive Phase & Update Parent Wave
@@ -153,17 +161,15 @@ Enter Step 3 **only after** Step 2 returns `VERDICT: PASS`.
      - Agent or repo config (`.agents/`, `.claude/`, `.gemini/`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.editorconfig`, root lint/format/compiler configs).
      - **Any** file deletions or renames outside OpenSpec archive moves (`openspec/changes/<name>/` -> `openspec/changes/archive/YYYY-MM-DD-<name>/`).
      - Any `git push`, release tagging, commit amending, or history rewriting.
-     - When stopping, append `$DECISIONS_CLI summary --change <phase> --mode unattended --markdown` and:
-       ```markdown
-       ---
-       👉 Reply **`approve`** to execute these commits in order, or tell me what to adjust.
-       ```
+     - When stopping, append `$DECISIONS_CLI summary --change <phase> --mode unattended --markdown` in the message body and invoke the native picker in the same turn (plain-text fallback; hint built-in `Other` for adjustments):
+       - **If a concrete next unblocked phase (or next unblocked wave if final phase of wave) `<next-change>` exists:** `(Recommended) Approve, commit, and start <next-change>` / `Approve and commit locally` / `Leave changes uncommitted for now`.
+       - **If final commit (no next unblocked phase/wave):** `(Recommended) Approve and commit locally` / `Leave changes uncommitted for now`.
        Never run `git add` or `git commit` before approval on a non-simple Commit Plan—even if urged upfront or mid-session ("wrap it up", "commit everything").
      - Once approved, record via `$DECISIONS_CLI add ... --validate` (`--mode attended --actor human --stage commit`) **before** committing.
 4. **Execute commits and print branch-appropriate final handoff:**
    - Execute ordered local-only commits (including the Step 4 commit decision in `openspec/decisions/<phase>/`), verify clean `git status --short` and `git log --oneline -n <count>`, and do **not** push or tag unless asked.
    - **If auto-committed (unattended):** Run `$DECISIONS_CLI summary --change <phase> --mode unattended --markdown` and print the executed Commit Plan (with SHAs) alongside the unattended digest.
-   - **If user-approved after HARD STOP:** Do **not** re-run `$DECISIONS_CLI summary` and do **not** reprint the already-presented Commit Plan or unattended digest; output only concise commit SHAs and subjects, clean `git status` confirmation, and a brief delta note only if the user requested adjustments.
+   - **If user-approved after HARD STOP:** Do **not** re-run `$DECISIONS_CLI summary` and do **not** reprint the already-presented Commit Plan or unattended digest; output only concise commit SHAs and subjects, clean `git status` confirmation, and a brief delta note only if the user requested adjustments. If the user selected `Approve, commit, and start <next-change>`, immediately transition to `<next-change>` (`apply-wave` Step 0 for next phase, or `plan-waves` Tier 2 for next wave) with all normal gates intact.
 
 ## Rationalizations to Reject
 

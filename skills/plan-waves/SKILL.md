@@ -86,20 +86,28 @@ epic-2-do-stuff/
     epic-2-do-stuff-wave-1-phase-1-schema/
 ```
 
+## Interactive Gate Prompting
+
+Prefer the harness's native interactive question tool (`ask_question`, `AskUserQuestion`, `question`, `request_user_input`) at every mandatory human gate and hard stop; fall back to a concise plain-text prompt with the same choices when headless or no picker tool is available.
+
+1. **Same-turn render-before-ask:** Render the full summary, fast-path brief, trade-offs, or Commit Plan in the message body directly above the picker—never stuff prose into option strings.
+2. **Terminal actions only:** Present 2–4 unnumbered concrete workflow outcomes (never bare `Yes`/`No` or two-turn `"Adjust..."` labels). Prefix `(Recommended)` on option 1; omit manual `"Other"` options and `"select all that apply"` wording; hint in the question text that built-in `Other` accepts single-turn adjustments.
+3. **Track & don't echo:** Record every selection or `Other` adjustment via `$DECISIONS_CLI add ... --mode attended --actor human` (or `joint`) and obey post-selection Non-Echo rules.
+
 ## Explore-First Gate (Mandatory Before Every Plan)
 
 Applies before creating or editing **any** new OpenSpec planning files (`openspec new change`, `proposal.md`, `specs/`, `design.md`, `tasks.md`, or child handoffs) for **every Epic (Tier 1) and Wave (Tier 2)** (`apply-wave` Step 0 governs Tier 3).
 
-1. **Default (required):** Run `openspec-explore` (`/openspec-explore`) to investigate the codebase, trade-offs, and open questions interactively with the user before authoring files. Explore finishes only after the user aligns on resolved choices/recommended defaults—never run a silent same-turn "explore".
-2. **Fast-path exception (ONLY when genuinely obvious):** Applies ONLY when contracts, scope, and trade-offs are already settled upstream with **zero substantive unsettled Open Questions**. Present a **brief description** of planned deliverables/breakdown AND **why** skipping explore is safe, then **STOP and ask the user to confirm**.
-3. **Never skip `openspec-explore` silently—upfront urgency does not waive this gate.** If substantive Open Questions remain, or the user declines fast-path, enter `openspec-explore`.
+1. **Default (required):** Run `openspec-explore` (`/openspec-explore`) to investigate the codebase, trade-offs, and open questions interactively with the user before authoring files. Render grounded findings, trade-offs, and recommendations in the message body, then resolve open questions via the native picker (plain-text fallback) using **dependency-aware batching**: ask blocking questions first, batch up to 3–4 mutually independent open questions in one picker call (with `(Recommended)` on each grounded default, and multi-select where supported for scope checklists; hint built-in `Other` for adjustments). Once all open questions are resolved cleanly, record attended decisions and proceed **directly to authoring** without an extra confirmation turn (pause again only if an answer opens new trade-offs). Never run a silent same-turn "explore".
+2. **Fast-path exception (ONLY when genuinely obvious):** Applies ONLY when contracts, scope, and trade-offs are already settled upstream with **zero substantive unsettled Open Questions**. Render a **brief description** of planned deliverables/breakdown AND **why** skipping explore is safe, then **STOP and confirm** via native picker (plain-text fallback; hint built-in `Other`): `(Recommended) Confirm fast-path and author plan` / `Run interactive openspec-explore instead` / `Hold without writing files`.
+3. **Never skip `openspec-explore` silently—upfront urgency does not waive this gate.** If substantive Open Questions remain, or the user chooses interactive explore, enter `openspec-explore`.
 4. **Post-alignment non-echo:** Once aligned in `openspec-explore` or after fast-path confirmation, record the attended decision and proceed directly—do **not** reprint already-confirmed fast-path summaries or explore option tables (emit only a brief delta note if adjusted).
 
 ## OpenSpec Sub-Skill & Availability Policy
 
 1. **Prefer `openspec-*` sub-skills first** (`openspec-explore`, `openspec-propose`, `openspec-sync-specs`, `openspec-archive-change`, `openspec-update-change`) when `SKILL.md` is readable.
 2. **Auto-fallback when `openspec-*` `SKILL.md` is unreadable + working `openspec` CLI:** Fall back to `openspec` CLI (`openspec instructions <artifact|archive> --change <name> --json`, `openspec archive <name> --yes`, `openspec validate ... --strict`) while enforcing all inline gates (Explore-First alignment, clean spec sync, decision tracking/validation) and recording an `unattended` (`actor: agent`) decision via `decisions.py`.
-3. **Missing or broken `openspec` CLI (HARD STOP):** If `openspec` is missing, broken, or fails unexpectedly, **STOP immediately, notify the user**, and wait. Never fake validation, spec sync, or archiving.
+3. **Missing or broken `openspec` CLI (HARD STOP):** If `openspec` is missing, broken, or fails unexpectedly, **STOP immediately, notify the user**, and prompt via native picker (plain-text fallback): `(Recommended) Retry after I fix the environment` / `Stop workflow here`. Never fake validation, spec sync, or archiving.
 
 ## Decision Tracking Policy (Shared Utility)
 
@@ -109,7 +117,7 @@ Record every substantive explore, scope, architecture, and commit decision using
   ```bash
   $DECISIONS_CLI add --session <id>|--change <name> --title "<title>" --mode <attended|unattended> --actor <human|joint|agent> --stage <explore|planning|commit> --choice "<choice>" --why "<why>" [--validate]
   ```
-- **HARD STOP if `decisions.py` cannot run:** If `python3` is unavailable, `decisions.py` is missing, or execution fails unexpectedly, **STOP immediately, notify the user**, and wait.
+- **HARD STOP if `decisions.py` cannot run:** If `python3` is unavailable, `decisions.py` is missing, or execution fails unexpectedly, **STOP immediately, notify the user**, and prompt via native picker (plain-text fallback): `(Recommended) Retry after I fix the environment` / `Stop workflow here`.
 - **Mode & actor:** Human explore answers, fast-path confirmations, scope choices, and Commit Plan approvals -> `--mode attended --actor human` (or `joint`); unattended technical/CLI-fallback choices -> `--mode unattended --actor agent`. Use `--session <id>` pre-change and `--general` for cross-cutting repo choices.
 
 ## Choosing the Entry Point
@@ -201,13 +209,13 @@ Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` 
 
      ### 🚫 Excluded / Untouched
      - `<path>` *(<reason>)*  *(or `None`)*
-
-     ---
-     👉 Reply **`approve`** to execute these commits in order, or tell me what to adjust.
      ```
+     In the same turn, invoke the native picker (plain-text fallback; hint built-in `Other` for adjustments):
+     - **If a concrete next unblocked wave (Tier 2) or phase (`apply-wave`) `<next-change>` exists:** `(Recommended) Approve, commit, and start <next-change>` / `Approve and commit locally` / `Leave changes uncommitted for now`.
+     - **If final commit (no next unblocked wave/phase):** `(Recommended) Approve and commit locally` / `Leave changes uncommitted for now`.
    - **Never run `git commit` (or `git add`) until the user explicitly approves**—even if urged upfront ("commit the planning docs right away").
    - Once approved: record approval via `$DECISIONS_CLI add --change <completed-epic-or-wave> --mode attended --actor human --stage commit ... --validate`, execute approved commits, verify `git status --short` and `git log --oneline -n <count>`, and do **not** push unless asked.
-   - **Post-approval output guardrail:** Report only concise commit SHAs and subjects, clean `git status`, and a brief delta note if adjusted—do **not** reprint the already-approved Commit Plan.
+   - **Post-approval output guardrail:** Report only concise commit SHAs and subjects, clean `git status`, and a brief delta note if adjusted—do **not** reprint the already-approved Commit Plan. If the user selected `Approve, commit, and start <next-change>`, immediately enter that next tier/phase with all normal gates intact.
 4. **Hand off to the next tier:**
    - **After Tier 1 (Epic -> Waves):** Next is **Tier 2** of `plan-waves` for the first unblocked `<epic>-wave-<W>-<wave-slug>`.
    - **After Tier 2 (Wave -> Phases):** Next is **REQUIRED NEXT SKILL:** `apply-wave` to execute `<wave-prefix>-phase-<P>-<phase-slug>`.
