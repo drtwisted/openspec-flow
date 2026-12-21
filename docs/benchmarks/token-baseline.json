@@ -3,7 +3,7 @@
     "all_passed": true,
     "failed_checks": 0,
     "missing_anchors": [],
-    "passed_checks": 14,
+    "passed_checks": 16,
     "skills": {
       "apply-wave": {
         "checks": [
@@ -40,6 +40,16 @@
           {
             "missing_patterns": [],
             "name": "apply-wave:broken_cli_hard_stops",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "apply-wave:step_1_2_path_referenced_handoff",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "apply-wave:step_2_asymmetric_verifier_and_full_reverify",
             "passed": true
           }
         ],
@@ -86,21 +96,21 @@
         "passed": true
       }
     },
-    "total_checks": 14
+    "total_checks": 16
   },
   "schema_version": "1.0",
   "surface_1_skills": {
-    "cross_skill_overlap_ratio": 0.038088,
-    "cross_skill_shared_shingles": 204,
-    "cross_skill_union_shingles": 5356,
+    "cross_skill_overlap_ratio": 0.038223,
+    "cross_skill_shared_shingles": 203,
+    "cross_skill_union_shingles": 5311,
     "files": [
       {
-        "bytes": 22558,
-        "chars": 22467,
-        "est_tokens": 7531,
-        "intra_file_duplication_ratio": 0.047446,
+        "bytes": 22148,
+        "chars": 22058,
+        "est_tokens": 7500,
+        "intra_file_duplication_ratio": 0.045942,
         "kind": "skill",
-        "lines": 192,
+        "lines": 188,
         "path": "skills/apply-wave/SKILL.md",
         "sections": [
           {
@@ -152,20 +162,20 @@
             "words": 360
           },
           {
-            "bytes": 2749,
-            "chars": 2742,
-            "est_tokens": 868,
+            "bytes": 2229,
+            "chars": 2225,
+            "est_tokens": 756,
             "heading": "Step 1: Resolve Execution Plan & Delegate `openspec apply`",
-            "lines": 15,
-            "words": 356
+            "lines": 14,
+            "words": 270
           },
           {
-            "bytes": 1816,
-            "chars": 1813,
-            "est_tokens": 580,
+            "bytes": 1926,
+            "chars": 1921,
+            "est_tokens": 661,
             "heading": "Step 2: Independent Task-Completion Verification (Hard Gate)",
-            "lines": 14,
-            "words": 229
+            "lines": 11,
+            "words": 241
           },
           {
             "bytes": 1081,
@@ -201,9 +211,9 @@
           }
         ],
         "skill": "apply-wave",
-        "total_shingles": 3035,
-        "unique_shingles": 2955,
-        "words": 2818
+        "total_shingles": 2982,
+        "unique_shingles": 2909,
+        "words": 2744
       },
       {
         "bytes": 20919,
@@ -317,21 +327,21 @@
         "words": 2440
       }
     ],
-    "total_bytes": 43477,
-    "total_chars": 43314,
-    "total_est_tokens": 14906,
-    "total_lines": 425
+    "total_bytes": 43067,
+    "total_chars": 42905,
+    "total_est_tokens": 14875,
+    "total_lines": 421
   },
   "surface_2_cli": {
-    "static_lifecycle_command_refs": 33,
+    "static_lifecycle_command_refs": 32,
     "static_lifecycle_commands": {
       "per_skill": {
         "apply-wave": {
-          "decisions_validate": 7,
+          "decisions_validate": 6,
           "openspec_list": 1,
           "openspec_status": 1,
           "openspec_validate": 8,
-          "total": 17
+          "total": 16
         },
         "plan-waves": {
           "decisions_validate": 2,
@@ -342,7 +352,7 @@
         }
       },
       "totals": {
-        "decisions_validate": 9,
+        "decisions_validate": 8,
         "openspec_list": 6,
         "openspec_status": 3,
         "openspec_validate": 15
@@ -411,37 +421,38 @@
     "synthetic_output_total_est_tokens": 4705
   },
   "surface_3_subagents": {
-    "contract_total_bytes": 4565,
-    "contract_total_est_tokens": 1448,
+    "contract_total_bytes": 4155,
+    "contract_total_est_tokens": 1417,
+    "pass_to_fail_ratio": 0.4613,
     "simulated_fail_payload": {
-      "bytes": 1006,
-      "chars": 1006,
-      "est_tokens": 333,
-      "lines": 22,
-      "words": 158
+      "bytes": 928,
+      "chars": 928,
+      "est_tokens": 310,
+      "lines": 11,
+      "words": 137
     },
     "simulated_pass_payload": {
-      "bytes": 779,
-      "chars": 779,
-      "est_tokens": 255,
-      "lines": 20,
-      "words": 131
+      "bytes": 405,
+      "chars": 405,
+      "est_tokens": 143,
+      "lines": 10,
+      "words": 63
     },
     "step_1_contract": {
-      "bytes": 2749,
-      "chars": 2742,
-      "est_tokens": 868,
+      "bytes": 2229,
+      "chars": 2225,
+      "est_tokens": 756,
       "heading": "Step 1: Resolve Execution Plan & Delegate `openspec apply`",
-      "lines": 15,
-      "words": 356
+      "lines": 14,
+      "words": 270
     },
     "step_2_contract": {
-      "bytes": 1816,
-      "chars": 1813,
-      "est_tokens": 580,
+      "bytes": 1926,
+      "chars": 1921,
+      "est_tokens": 661,
       "heading": "Step 2: Independent Task-Completion Verification (Hard Gate)",
-      "lines": 14,
-      "words": 229
+      "lines": 11,
+      "words": 241
     }
   },
   "surface_4_gates": {
@@ -458,15 +469,15 @@
         "words": 220
       },
       {
-        "bytes": 1437,
-        "chars": 1435,
-        "est_tokens": 446,
+        "bytes": 931,
+        "chars": 929,
+        "est_tokens": 305,
         "found": true,
         "has_no_reprint_rule": true,
         "lines": 5,
         "name": "apply-wave:pre_step_1_execution_plan_gate",
         "path": "skills/apply-wave/SKILL.md",
-        "words": 188
+        "words": 115
       },
       {
         "bytes": 4984,
@@ -502,8 +513,8 @@
         "words": 225
       }
     ],
-    "gates_total_bytes": 11496,
-    "gates_total_est_tokens": 3834,
+    "gates_total_bytes": 10990,
+    "gates_total_est_tokens": 3693,
     "gates_with_no_reprint_rule": 5,
     "gates_without_no_reprint_rule": 0,
     "total_gates": 5

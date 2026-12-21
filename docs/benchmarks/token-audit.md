@@ -311,3 +311,51 @@ Wave 3 (`epic-1-token-efficiency-wave-3-cli-and-validation-trim`, Phases 1 & 2) 
 
 - **Call-site churn pruned:** Replaced separate post-`add` `decisions.py validate` calls (`apply-wave` Steps 0 & 4, `plan-waves` post-approval) with `add ... --validate`, switched `openspec status --change` and `openspec list` from `--json` to concise plain output (dropping per-child `openspec status --json` loops), removed redundant pre-`sync` / pre-`--all` / unchanged-Step-1 validates, and switched spec validation to `openspec validate --specs --strict --report findings` (conditional on spec sync in `plan-waves`).
 - **Preserved invariants:** **14/14** Effectiveness-First structural anchors PASS, **5/5** interactive gates enforce no-reprint (`0` uncovered), Step 2 independent `decisions.py validate --change <phase> --strict` and Step 3 `--all --strict` / `--specs --strict` / `--archived` remain untouched, and all 4 lifecycle command buckets remain `> 0`.
+
+---
+
+## 9. Wave 4 Results & Final Full-Epic Audit (Wave 1 -> Wave 4)
+
+Wave 4 (`epic-1-token-efficiency-wave-4-handoff-and-verifier-slim`, Phases 1 & 2) standardized the inline-vs-concrete-path context boundary and 5-field Step 1 implementer return schema, replaced symmetric Step 2 Markdown tables with an asymmetric plain-key `VERDICT: PASS` vs. structured `[GAP-k]` `VERDICT: FAIL` contract and lean retry-loop hygiene with mandatory full-suite (non-delta-only) re-verification (Phase 1), then upgraded `tests/token_benchmark.py` and `tests/test_token_benchmark.py` with Wave 4 verifier fixtures, `pass_to_fail_ratio` (`<= 0.55`), and **16/16** Effectiveness-First structural anchors (`+2` Wave 4 invariants) and committed the final refreshed [`docs/benchmarks/token-baseline.json`](token-baseline.json) (Phase 2).
+
+> **Note:** Sections 1–8 above remain preserved verbatim as the historical Wave 1–3 records.
+
+### 9.1 Wave 3 -> Wave 4 4-Surface Summary
+
+| Surface | Wave 3 Est Tokens | Wave 4 Est Tokens | Wave 3 -> Wave 4 Delta | Notes |
+| --- | ---: | ---: | ---: | --- |
+| **Surface 1: Skill Prompts** (`surface_1_skills`) | 14,906 | 14,875 | -31 (-0.21%) | `43,477 -> 43,067` B (`-0.94%`); `425 -> 421` L (`-0.94%`); `apply-wave` `7,531 -> 7,500` (`-31`), `plan-waves` `7,375 -> 7,375` (`+0`) |
+| **Surface 2: CLI & Validation** (`surface_2_cli`) | 4,705 | 4,705 | +0 (+0.00%) | `16,316` B unchanged; static lifecycle refs `33 -> 32` (`-1`, `-3.03%`: `apply-wave` `17 -> 16` via `decisions.py validate` `9 -> 8`) |
+| **Surface 3: Subagent Payloads** (`surface_3_subagents`) | 1,448 | 1,417 | -31 (-2.14%) | `4,565 -> 4,155` B (`-8.98%`); `29 -> 25` L; Step 1 `868 -> 756` (`-112`), Step 2 `580 -> 661` (`+81`); sim PASS `255 -> 143`, FAIL `333 -> 310`, `pass_to_fail_ratio` `0.7658 -> 0.4613` |
+| **Surface 4: Interactive Gates** (`surface_4_gates`) | 3,834 | 3,693 | -141 (-3.68%) | `11,496 -> 10,990` B (`-4.40%`); `104` L; `apply-wave:pre_step_1_execution_plan_gate` `446 -> 305` (`-141`, `-31.61%`); **5/5** gates enforce no-reprint |
+
+### 9.2 Surface 3 Simulated Verifier Asymmetry (`Wave 1–3 -> Wave 4`)
+
+| Verifier Metric | Wave 1–3 (`Markdown Table`) | Wave 4 (`Asymmetric Plain-Key / [GAP-k]`) | Delta | Notes |
+| --- | ---: | ---: | ---: | --- |
+| **Simulated `VERDICT: PASS`** | 255 est_tokens (`779` B, `20` L) | **143 est_tokens** (`405` B, `10` L) | **-112 (-43.92%)** | Plain `Key:` lines with explicit task IDs, requirement counts, `decisions.py validate` exit 0, checks, `Gaps: None`; zero `\| --- \|` tables |
+| **Simulated `VERDICT: FAIL`** | 333 est_tokens (`1,006` B, `22` L) | **310 est_tokens** (`928` B, `11` L) | **-23 (-6.91%)** | PASS-row table omitted; structured `[GAP-1]` & `[GAP-2]` 5-field pipe lines (`<task/req> \| <file:line> \| <expected vs observed> \| <minimal fix hint> \| <verify cmd>`) |
+| **`pass_to_fail_ratio`** | `0.7658` (`76.58%`) | **`0.4613` (`46.13%`)** | **-0.3045 (-39.76%)** | Enforced `<= 0.55` in `tests/test_token_benchmark.py`; `PASS` is strictly smaller than `FAIL` |
+
+### 9.3 Final Cumulative Full-Epic Comparison (`Wave 1 -> Wave 2 -> Wave 3 -> Wave 4`)
+
+| Surface / Metric | Wave 1 Baseline | Wave 2 | Wave 3 | Wave 4 Final | Cumulative Delta (`Wave 1 -> Wave 4`) | Key Outcome |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **Surface 1: Skill Prompts** (`est_tokens`) | 20,337 | 14,971 | 14,906 | **14,875** | **-5,462 (-26.86%)** | `62,829 -> 43,067` B (`-31.45%`), `637 -> 421` L (`-33.91%`), `0` `references/*.md` files |
+| — `skills/apply-wave/SKILL.md` | 9,917 | 7,514 | 7,531 | **7,500** | **-2,417 (-24.37%)** | `31,592 -> 22,148` B (`-29.89%`), `304 -> 188` L (`-38.16%`) |
+| — `skills/plan-waves/SKILL.md` | 10,420 | 7,457 | 7,375 | **7,375** | **-3,045 (-29.22%)** | `31,237 -> 20,919` B (`-33.03%`), `333 -> 233` L (`-30.03%`) |
+| — Cross-skill shared 6-shingles | 333 (`4.24%`) | 203 (`3.79%`) | 204 (`3.81%`) | **203 (`3.82%`)** | **-130 (-39.04%)** | Deduplicated overlapping policies & Tier 3 diagram echo |
+| **Surface 2: CLI & Validation** (`est_tokens`) | 9,241 | 9,241 | 4,705 | **4,705** | **-4,536 (-49.09%)** | `28,528 -> 16,316` B (`-42.81%`) across `N=5, 20, 50` `decisions.py` outputs |
+| — Static lifecycle command refs | 45 | 40 | 33 | **32** | **-13 (-28.89%)** | `45 -> 33` in Wave 3 (`-26.67%`), `33 -> 32` in Wave 4 (`decisions.py validate` `19 -> 8`, `openspec validate` `16 -> 15`, `openspec status` `4 -> 3`, `openspec list` `6 -> 6`) |
+| **Surface 3: Subagent Contracts** (`est_tokens`) | 1,913 | 1,443 | 1,448 | **1,417** | **-496 (-25.93%)** | `6,428 -> 4,155` B (`-35.36%`), `50 -> 25` L (`-50.00%`); Step 1 `1,122 -> 756` (`-32.62%`), Step 2 `791 -> 661` (`-16.43%`) |
+| — Simulated `PASS` / `FAIL` (`ratio`) | 255 / 333 (`0.7658`) | 255 / 333 (`0.7658`) | 255 / 333 (`0.7658`) | **143 / 310 (`0.4613`)** | **PASS -43.92% / FAIL -6.91%** | Asymmetric plain-key `PASS` vs. `[GAP-k]` `FAIL`; `pass_to_fail_ratio` `-39.76%` (`<= 0.55`) |
+| **Surface 4: Interactive Gates** (`est_tokens`) | 4,849 | 3,857 | 3,834 | **3,693** | **-1,156 (-23.84%)** | `15,736 -> 10,990` B (`-30.16%`), `177 -> 104` L (`-41.24%`) |
+| — Interactive no-reprint gate coverage | **2/5** (`3` uncovered) | **5/5** (`0` uncovered) | **5/5** (`0` uncovered) | **5/5** (`0` uncovered) | **+3 gates (100% coverage)** | Enforced as a hard failure inside `token_benchmark.py --check` |
+| **Effectiveness-First Invariants** | **12/12** PASS | **14/14** PASS | **14/14** PASS | **16/16** PASS | **+4 anchors (0 missing)** | Added Wave 4 `step_1_2_path_referenced_handoff` & `step_2_asymmetric_verifier_and_full_reverify` |
+
+### 9.4 Final Verification Guardrails (`16/16` PASS, `5/5` Gate Non-Echo)
+
+- **Added Wave 4 Anchors (`14 -> 16`):**
+  - `apply-wave:step_1_2_path_referenced_handoff`: guards the concrete-path / never-paste context boundary (`concrete path`, `never paste ... prose`) and 5-field Step 1 implementer return (`Tasks`, `Files`, `Checks`, `Decisions`, `Blockers`).
+  - `apply-wave:step_2_asymmetric_verifier_and_full_reverify`: guards compact plain-key `VERDICT: PASS` (no Markdown prose tables), structured `[GAP-k]` `VERDICT: FAIL`, and mandatory full-suite (non-delta-only) independent re-verification.
+- **Preserved Invariants:** `skills/*` remained untouched throughout Phase 2, `0` `references/*.md` files were introduced, all 5 interactive stop/approval gates enforce post-confirmation non-echo rules (`0` uncovered), and multi-harness plugin validation and Codex packaging remain green without bundling `docs/`.
