@@ -1,0 +1,15 @@
+# Tasks
+
+## 1. Streamlined Step 1 & Step 2 Handoff and Verifier Contracts
+
+- [x] 1.1 Update `skills/apply-wave/SKILL.md` Step 1 (`## Step 1`) with the inline-vs-concrete-path context boundary (inline: `<phase>`, task IDs, exact disjoint file paths, active CLI fallback notice, current `[GAP-k]` retry list, non-disk user directives; by concrete path only—never paste spec/design prose: `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/}` and parent-wave `design.md`/`tasks.md`) and the concise 5-field implementer return schema (`Tasks`, `Files`, `Checks`, `Decisions` using `D-NNN` IDs in single mode or `- <title> | <choice> | <why>` tuples in parallel mode for sequential `$DECISIONS_CLI add ... --validate`, and `Blockers`), preserving Step 1 item `2.` starting with `2. **Dispatch`, Pre-Step 1 overlap/tier-override HARD STOP, and Pre-Step 1 non-echo rule; verify `python3 tests/token_benchmark.py --check` passes
+- [x] 1.2 Update `skills/apply-wave/SKILL.md` Step 2 (`## Step 2`) with the path-referenced verifier handoff (including `decisions/`), the asymmetric reporting contract (compact plain-key `VERDICT: PASS` with explicit comma-separated task IDs, requirement count, workspace cleanliness, strict `decisions.py validate --change <phase> --strict` exit 0 + completeness, freshly executed checks, `Gaps: None`, `VERDICT: PASS`—no Markdown prose tables or raw stdout; structured `[GAP-k] <task/req> | <file:line> | <expected vs observed> | <minimal fix hint> | <verify cmd>` on `VERDICT: FAIL` omitting PASS-row tables), and lean retry-loop context hygiene (pass only attempt count `attempt N of 2` with escalation after 2 failures on the same gap, current `[GAP-k]` bullets, affected files, and artifact paths—zero prior attempt logs—while keeping fresh independent full-suite non-delta-only re-verification mandatory); verify `python3 tests/token_benchmark.py --check` passes with `0` warnings (`contract_total_est_tokens <= 1,476`)
+
+## 2. Integrated Verification
+
+- [x] 2.1 Verify zero edits to `skills/plan-waves/SKILL.md`, `skills/apply-wave/scripts/decisions.py`, `tests/*`, or `docs/benchmarks/*`, and confirm all checks exit 0 with zero warnings: `python3 tests/token_benchmark.py --check`, `python3 -m unittest discover -s tests -v`, `python3 skills/apply-wave/scripts/test_decisions.py`, `python3 scripts/sync_plugin.py --root .`, `python3 scripts/validate_plugin.py --root . --strict`, `python3 scripts/package_codex.py --root . --check`, `openspec validate epic-1-token-efficiency-wave-4-phase-1-handoff-and-verifier-contracts --strict`, and `python3 skills/apply-wave/scripts/decisions.py validate --change epic-1-token-efficiency-wave-4-phase-1-handoff-and-verifier-contracts --strict`
+
+## Workflow follow-up
+
+- Run Step 2 independent verification on `epic-1-token-efficiency-wave-4-phase-1-handoff-and-verifier-contracts`.
+- After `VERDICT: PASS`, sync `wave-execution-autonomy`, archive Phase 1, sync decisions, tick task 2.1 in `epic-1-token-efficiency-wave-4-handoff-and-verifier-slim/tasks.md`, and complete Step 4 Commit Plan gate.
