@@ -73,32 +73,28 @@ Record every substantive decision—**`attended`** (`human`/`joint`) and **`unat
 
 ## Step 1: Resolve Execution Plan & Delegate `openspec apply`
 
-1. **Pre-Step 1 Hybrid Execution Plan (Deterministic Auto-Dispatch vs. Mandatory Stop):**
-   - **Hybrid Rule:** `<= 5` sequential tasks -> **1** lower-tier `self` implementer (`Hydrogen High` / `flash`; or `Hydrogen Mid` / `flash_lite` for trivial/mechanical tasks). `> 5` tasks or cleanly independent tracks -> parallel lower-tier `self` subagents with strictly disjoint file scopes (orchestrator ticks `tasks.md` sequentially to avoid conflicts).
-   - **Auto-dispatch (unattended)** ONLY when **ALL** hold: (1) `tasks.md` passed `openspec validate <phase> --strict`; (2) unambiguous dependencies and single or strictly disjoint scopes; (3) no unrequested non-default model tier overrides. Record via `$DECISIONS_CLI add` (`--mode unattended --actor agent --stage dispatch`, capturing split and tiers) before launching.
-   - **HARD STOP -> Present Execution Plan and wait for user confirmation** if parallel tracks share overlapping files or ambiguous ordering, unrequested tier overrides are needed, or the user requested review. Show split, task IDs per subagent, dispatch mechanism, and model tier/effort; record confirmed/adjusted plan as `--mode attended --actor human --stage dispatch` (or `joint`) before dispatch.
-   - **Post-confirmation non-echo:** Once confirmed, record the attended dispatch decision and dispatch directly—do **not** reprint the already-approved Execution Plan (emit only a brief delta note if adjusted).
-2. **Dispatch lower-tier `self` implementer subagent(s)** (`invoke_subagent`, `TypeName: "self"`, `Model: "flash"` or `"flash_lite"` — or exact `Hydrogen` model under `/swarm`):
-   - Follow `openspec-apply-change` for `<phase>` (or `openspec instructions apply --change <phase> --json` under CLI fallback; stop and report immediately if `openspec` CLI fails).
-   - Implement assigned `tasks.md` tasks, marking `- [x]` only after concrete verification passes (in parallel mode, leave `tasks.md` edits to the orchestrator).
-   - Record substantive micro-decisions via `$DECISIONS_CLI add ... --validate` (`--mode unattended --actor agent --stage implementation`; serialize via orchestrator in parallel mode) and mid-implementation user directives as `--mode attended --actor human --stage implementation`.
-   - Run local quality and phase checks (formatter, linter, typechecker, tests, phase scripts; run `openspec validate <phase> --strict` only if `proposal.md`/`specs/`/`design.md` changed—Step 2 covers strict decision validation).
-   - **Do NOT run `git commit`.** Keep changes uncommitted until Step 4.
-3. **Escalation rule:** Escalate any task/fix to higher-tier (`inherit` / `pro` · `Neon High`) after 2 failed attempts on the same gap.
+1. **Pre-Step 1 Execution Plan (Auto-Dispatch vs. Stop):**
+   - **Split:** `<= 5` sequential tasks -> 1 lower-tier `self` (`flash`; `flash_lite` for trivial tasks). `> 5` tasks or independent tracks -> parallel `self` subagents with disjoint file scopes (orchestrator ticks `tasks.md`).
+   - **Auto-dispatch** when `tasks.md` passed `openspec validate <phase> --strict`, scopes/order are unambiguous, and no unrequested tier overrides apply; record `$DECISIONS_CLI add` (`unattended`/`agent`, `dispatch`) first.
+   - **HARD STOP -> Present Execution Plan and wait for user confirmation** on overlapping files, ambiguous ordering, unrequested tier overrides, or review requests (split, task IDs, mechanism, tier/effort); record `attended`/`human|joint` `dispatch` decision first.
+   - **Post-confirmation non-echo:** Once confirmed, dispatch directly—do **not** reprint the approved Execution Plan (brief delta only if adjusted).
+2. **Dispatch lower-tier `self` implementer(s)** (`flash`/`flash_lite`, or `Hydrogen` under `/swarm`):
+   - **Context boundary:** Inline only `<phase>`, task IDs, disjoint file paths, active CLI fallback notice, current `[GAP-k]` retries, and non-disk user directives; pass `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/}` and parent-wave `design.md`/`tasks.md` by concrete path only—never paste spec/design prose.
+   - Apply via `openspec-apply-change` (or `openspec instructions apply --change <phase> --json` fallback; stop if CLI fails), ticking `- [x]` only after checks pass (orchestrator ticks in parallel). Never `git commit`.
+   - Record micro-decisions (`unattended`/`agent`, `implementation`) and directives (`attended`/`human`) via `$DECISIONS_CLI add ... --validate` (parallel: return tuples for sequential orchestrator recording); run local checks (`openspec validate <phase> --strict` only if spec/design/proposal changed).
+   - **5-field return:** `Tasks`, `Files`, `Checks` (`<cmd> -> exit 0`), `Decisions` (`D-NNN` IDs if single; `- <title> | <choice> | <why>` tuples if parallel), `Blockers`.
+3. **Escalation:** Escalate to `inherit`/`pro` (`Neon High`) after 2 failed attempts on the same gap.
 
 ## Step 2: Independent Task-Completion Verification (Hard Gate)
 
-Self-review, green tests, and urgency never substitute for Step 2.
+Self-review and urgency never substitute for Step 2.
 
-1. Dispatch a **fresh, independent higher-tier `self` verifier** (`invoke_subagent`, `TypeName: "self"`, `Model: "inherit"` or `"pro"` · `Neon High`) that did NOT implement the phase; prohibit editing source/spec files (avoid read-only `research` when build/test tools need cache/temp write access).
-2. Provide `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/,decisions/}` and `<parent-wave>/tasks.md`, instructing the verifier to inspect `git status --short`, `git diff`, and untracked files, **freshly run** all verification commands including `$DECISIONS_CLI validate --change <phase> --strict`, audit decision completeness, and return:
-   1. Per-task `PASS`/`FAIL` table covering all `tasks.md` items and `specs/` requirements.
-   2. Decision tracking audit (`decisions.py validate --change <phase> --strict` exit code + completeness).
-   3. Exact verification commands run and observed exit codes/results.
-   4. Concrete list of gaps, missing tests/decisions, or spec drift.
-   5. Final line: `VERDICT: PASS` (0 gaps) or `VERDICT: FAIL`.
-3. **If `VERDICT: FAIL`:** Delegate fixes (escalating to `Neon High` / `inherit` after 2 failed attempts on the same gap), re-run checks, and **dispatch a fresh independent higher-tier `self` verifier** (full suite) until `VERDICT: PASS` with 0 gaps. Never unilaterally descope—only via explicit user confirmation + `openspec-update-change` (updating parent wave if affected) + `$DECISIONS_CLI add` (`--mode attended --actor human --stage verification`), strict re-validation, and independent re-verification.
-4. Never enter Step 3 until fresh `VERDICT: PASS`; if any code or spec file changes afterward, re-run Step 2.
+1. Dispatch a **fresh, independent higher-tier `self` verifier** (`inherit`/`pro` · `Neon High`) that did NOT write the phase; forbid source/spec edits (not read-only `research` if checks need cache/temp writes).
+2. Pass `<phase>`, CLI fallback/non-disk directives inline, and paths `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/,decisions/}` + `<parent-wave>/tasks.md` (never paste prose). Verifier must inspect `git status --short`, `git diff`, and untracked files, **freshly run** all checks + strict decision validation, and return:
+   - **`VERDICT: PASS`:** Plain `Key:` lines only (no Markdown prose tables or raw stdout): `Tasks: N/N PASS (comma-separated IDs)`, `Specs: M/M requirements PASS`, `Workspace:` cleanliness, `Decisions: decisions.py validate --change <phase> --strict -> exit 0 (K/K valid; completeness)`, `Checks:` `<cmd> -> exit 0`, `Gaps: None`, `VERDICT: PASS`.
+   - **`VERDICT: FAIL`:** Omit PASS-row tables; report `Tasks:`/`Specs:` counts/IDs, `Decisions:`, `Checks:`, `[GAP-k] <task/req> | <file:line> | <expected vs observed> | <minimal fix hint> | <verify cmd>`, and `VERDICT: FAIL`.
+3. **If `VERDICT: FAIL`:** Pass fix subagent only `attempt N of 2` (escalate to `Neon High`/`inherit` after 2 failures on same gap), current `[GAP-k]` bullets, affected files, and artifact paths—zero prior attempt logs—then dispatch a **fresh independent higher-tier `self` verifier** for mandatory **full-suite** (non-delta-only) re-verification on the final working tree until `VERDICT: PASS`. Never unilaterally descope (needs user confirmation, `openspec-update-change`, `attended`/`human` `verification` decision, strict re-validation, and re-verification).
+4. Never enter Step 3 until fresh `VERDICT: PASS`; re-run Step 2 if any code/spec file changes afterward.
 
 ## Step 3: Sync Specs, Archive Phase & Update Parent Wave
 
