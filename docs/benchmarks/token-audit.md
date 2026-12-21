@@ -272,3 +272,42 @@ Wave 2 (`epic-1-token-efficiency-wave-2-skill-prompt-compaction`, Phases 1 & 2) 
 - **Expanded Anchor Coverage (`12 -> 14`):** Added `apply-wave:pre_step_1_overlap_and_tier_stop` (overlapping files / ambiguous ordering, tier overrides, and Pre-Step 1 confirmation stop) and `plan-waves:tier_3_split_step_4_sync` (synchronized Tier 3 summary with auto-commit vs. approve + SHAs / no reprint).
 - **Hardened Commit Plan Approval Anchor:** Broadened `plan-waves:commit_plan_approval_and_no_reprint` regex to match both `Never run \`git commit\`` and `Never run \`git add\` or \`git commit\`` phrasings.
 - **5/5 Gate Non-Echo Enforcement:** `evaluate_check` in [`tests/token_benchmark.py`](../../tests/token_benchmark.py) now fails `--check` whenever `gates_without_no_reprint_rule > 0` (reporting each offending gate name), verified by negative mutation tests in [`tests/test_token_benchmark.py`](../../tests/test_token_benchmark.py).
+
+---
+
+## 8. Wave 3 Results (Compact CLI & Validation Churn Trim)
+
+Wave 3 (`epic-1-token-efficiency-wave-3-cli-and-validation-trim`, Phases 1 & 2) introduced hybrid auto-compact (`N > 10`) Markdown summaries, deduplicated `list` output, repo-relative mutation lines, and inline `add --validate` / `summary --validate` in `decisions.py` (Phase 1), then pruned unchanged-state validation calls and verbose `openspec status/list --json` dumps across `skills/apply-wave/SKILL.md` and `skills/plan-waves/SKILL.md` (Phase 2) while preserving all **14/14** structural anchors, **5/5** gate non-echo rules (`0` uncovered), and all mandatory safety boundaries.
+
+> **Note:** Sections 1–7 above remain preserved verbatim as the historical Wave 1 and Wave 2 records.
+
+### 8.1 Wave 2 -> Wave 3 4-Surface Summary (and Wave 1 -> Wave 3 Cumulative)
+
+| Surface | Wave 1 Est Tokens | Wave 2 Est Tokens | Wave 3 Est Tokens | Wave 2 -> Wave 3 Delta | Wave 1 -> Wave 3 Cumulative | Notes |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **Surface 1: Skill Prompts** (`surface_1_skills`) | 20,337 | 14,971 | 14,906 | -65 (-0.43%) | -5,431 (-26.71%) | `43,665 -> 43,477` B; `428 -> 425` L; `apply-wave` `7,514 -> 7,531` (`+17`), `plan-waves` `7,457 -> 7,375` (`-82`) |
+| **Surface 2: CLI & Validation** (`surface_2_cli`) | 9,241 | 9,241 | 4,705 | -4,536 (-49.09%) | -4,536 (-49.09%) | `28,528 -> 16,316` B (`-42.81%`); static lifecycle refs `40 -> 33` (`-17.50%`) |
+| **Surface 3: Subagent Payloads** (`surface_3_subagents`) | 1,913 | 1,443 | 1,448 | +5 (+0.35%) | -465 (-24.31%) | `4,566 -> 4,565` B (`29` L); Step 1 `863 -> 868`, Step 2 `580 -> 580`; sim PASS=`255`, FAIL=`333` |
+| **Surface 4: Interactive Gates** (`surface_4_gates`) | 4,849 | 3,857 | 3,834 | -23 (-0.60%) | -1,015 (-20.93%) | `11,577 -> 11,496` B (`104` L); **5/5** gates enforce no-reprint (`0` uncovered) |
+
+### 8.2 Synthetic `decisions.py` CLI Output Breakdown (`N = 5, 20, 50`)
+
+| `N` Decisions | Wave 2 `summary` (`B / L / tok`) | Wave 3 `summary` (`B / L / tok`) | `summary` Delta | Wave 2 `list` (`B / L / tok`) | Wave 3 `list` (`B / L / tok`) | `list` Delta | Combined Delta |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **5** | 1,333 / 19 / 450 | 1,108 / 9 / 335 | -115 (-25.56%) | 697 / 7 / 219 | 450 / 6 / 137 | -82 (-37.44%) | -197 (-29.45%) |
+| **20** | 5,155 / 64 / 1,736 | 2,576 / 24 / 721 | -1,015 (-58.47%) | 2,479 / 22 / 740 | 1,693 / 21 / 508 | -232 (-31.35%) | -1,247 (-50.36%) |
+| **50** | 12,810 / 154 / 4,311 | 6,301 / 54 / 1,751 | -2,560 (-59.38%) | 6,054 / 52 / 1,785 | 4,188 / 51 / 1,253 | -532 (-29.80%) | -3,092 (-50.72%) |
+| **Sum** | **19,298 / 237 / 6,497** | **9,985 / 87 / 2,807** | **-3,690 (-56.80%)** | **9,230 / 81 / 2,744** | **6,331 / 78 / 1,898** | **-846 (-30.83%)** | **-4,536 (-49.09%)** |
+
+### 8.3 Static Lifecycle Command Ref Reductions (`Wave 1 -> Wave 2 -> Wave 3`)
+
+| Command Pattern | Wave 1 (`apply` / `plan` / Total) | Wave 2 (`apply` / `plan` / Total) | Wave 3 (`apply` / `plan` / Total) | Wave 2 -> Wave 3 Delta | Wave 1 -> Wave 3 Cumulative |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `decisions.py validate` | 12 / 7 / **19** | 10 / 5 / **15** | 7 / 2 / **9** | -6 (-40.00%) | -10 (-52.63%) |
+| `openspec validate` | 8 / 8 / **16** | 8 / 7 / **15** | 8 / 7 / **15** | 0 (0.00%) | -1 (-6.25%) |
+| `openspec status` | 1 / 3 / **4** | 1 / 3 / **4** | 1 / 2 / **3** | -1 (-25.00%) | -1 (-25.00%) |
+| `openspec list` | 1 / 5 / **6** | 1 / 5 / **6** | 1 / 5 / **6** | 0 (0.00%) | 0 (0.00%) |
+| **Total Static Refs** | **22 / 23 / 45** | **20 / 20 / 40** | **17 / 16 / 33** | **-7 (-17.50%)** | **-12 (-26.67%)** |
+
+- **Call-site churn pruned:** Replaced separate post-`add` `decisions.py validate` calls (`apply-wave` Steps 0 & 4, `plan-waves` post-approval) with `add ... --validate`, switched `openspec status --change` and `openspec list` from `--json` to concise plain output (dropping per-child `openspec status --json` loops), removed redundant pre-`sync` / pre-`--all` / unchanged-Step-1 validates, and switched spec validation to `openspec validate --specs --strict --report findings` (conditional on spec sync in `plan-waves`).
+- **Preserved invariants:** **14/14** Effectiveness-First structural anchors PASS, **5/5** interactive gates enforce no-reprint (`0` uncovered), Step 2 independent `decisions.py validate --change <phase> --strict` and Step 3 `--all --strict` / `--specs --strict` / `--archived` remain untouched, and all 4 lifecycle command buckets remain `> 0`.
