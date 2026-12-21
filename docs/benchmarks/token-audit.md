@@ -230,3 +230,45 @@ Ranked by net token-efficiency impact relative to implementation scope and **Eff
 | **4** | **Wave 4** | **Asymmetric Step 2 `VERDICT: PASS` vs. `FAIL` verifier contract + concise Step 1 path-based dispatch & retry context** | Surface 3 | `1,913` est_tokens static contracts (`1,122` Step 1 + `791` Step 2); `255` PASS vs. `333` FAIL simulated tokens | **~50–65% reduction** on passing Step 2 verifier outputs + **~250–450 est_tokens** on Step 1/2 contract prose | **Risk:** Passing verifier omits proof of independent execution.<br>**Mitigation:** Require task-ID coverage summary, exact commands & exit codes, `decisions.py validate` status, and `VERDICT: PASS`; retain full diagnostics on `VERDICT: FAIL`. |
 | **5** | **Wave 2** | **Close the 3 uncovered interactive gate echo gaps** (`step_0_explore_first_gate`, `pre_step_1_execution_plan_gate`, `tier_1_2_explore_first_gate`) with explicit post-approval no-reprint rules | Surface 4 | `1,844` est_tokens across the `3` uncovered gates (`4,849` total across all `5` gates) | **~300–700 est_tokens per interactive stop** by eliminating cross-turn table/summary reprints | **Risk:** Agent becomes overly terse and omits requested adjustment deltas.<br>**Mitigation:** Mirror Step 4's proven rule: confirm concisely and print a delta note only when the user adjusted the plan. |
 | **6** | **Wave 2** | **Conditional `references/*.md` extraction for cold-path templates / mutually exclusive Tier 1 vs. Tier 2 prose** (evaluated *after* Rank 1 single-file compaction) | Surface 1 | `2,230` (`Step 4`), `1,513` (`Tier 1`), `1,755` (`Tier 2`), `1,317` (`Validation...`) est_tokens | **~1,200–2,200 est_tokens** skipped on non-matching branches (net gain only if >1 `read_file` turn cost) | **Risk:** Extra `read_file` round-trips or missed gates across 4 harnesses.<br>**Mitigation:** Only extract pure cold templates/tier guides (`>800` est_tokens) if post-compaction benchmarks show net win; keep all gates/denylists inline and verify via `validate_plugin.py --strict` + `package_codex.py --check`. |
+
+---
+
+## 7. Wave 2 Results (Single-File Compaction & 5/5 Gate Non-Echo)
+
+Wave 2 (`epic-1-token-efficiency-wave-2-skill-prompt-compaction`, Phases 1 & 2) compacted both skills in place (staying single-file with `0` `references/*.md` extractions per `D-001` / `D-005`), closed all 3 uncovered interactive gate non-echo guardrails (`2/5 -> 5/5`), hardened `tests/token_benchmark.py` to enforce **14/14** structural anchors and **5/5** gate non-echo rules inside `--check`, and refreshed [`docs/benchmarks/token-baseline.json`](token-baseline.json).
+
+> **Note:** Sections 1–6 above remain preserved verbatim as the historical Wave 1 baseline record.
+
+### 7.1 Wave 1 -> Wave 2 4-Surface Summary
+
+| Surface | Wave 1 Est Tokens | Wave 2 Est Tokens | Delta Est Tokens | Delta % | Notes |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **Surface 1: Skill Prompts** (`surface_1_skills`) | 20,337 | 14,971 | -5,366 | -26.39% | `62,829 -> 43,665` B (`-30.50%`); `637 -> 428` lines (`-32.81%`); `0` `references/*.md` |
+| **Surface 2: CLI & Validation** (`surface_2_cli`) | 9,241 | 9,241 | +0 | +0.00% | `decisions.py` outputs deferred to Wave 3; static lifecycle refs `45 -> 40` (`-11.11%`) |
+| **Surface 3: Subagent Payloads** (`surface_3_subagents`) | 1,913 | 1,443 | -470 | -24.57% | `6,428 -> 4,566` B (`-28.97%`); `50 -> 29` lines; sim PASS=`255`, FAIL=`333` |
+| **Surface 4: Interactive Gates** (`surface_4_gates`) | 4,849 | 3,857 | -992 | -20.46% | `15,736 -> 11,577` B (`-26.43%`); `177 -> 104` lines; **5/5** gates enforce no-reprint |
+
+### 7.2 Per-Skill Footprint, Duplication & Cross-Skill Overlap
+
+| Skill File | Wave 1 Bytes / Lines / Est Tokens | Wave 2 Bytes / Lines / Est Tokens | Delta Est Tokens (%) | Wave 1 -> Wave 2 Intra-Dup |
+| --- | ---: | ---: | ---: | ---: |
+| `skills/apply-wave/SKILL.md` | 31,592 B / 304 L / 9,917 | 22,540 B / 192 L / 7,514 | -2,403 (-24.23%) | `4.93%` (`4,337` / `4,212`) -> `5.53%` (`3,038` / `2,940`) |
+| `skills/plan-waves/SKILL.md` | 31,237 B / 333 L / 10,420 | 21,125 B / 236 L / 7,457 | -2,963 (-28.44%) | `6.89%` (`4,123` / `3,968`) -> `5.22%` (`2,702` / `2,626`) |
+| **Surface 1 Total** | **62,829 B / 637 L / 20,337** | **43,665 B / 428 L / 14,971** | **-5,366 (-26.39%)** | **Cross-skill overlap:** `4.24%` (`333`/`7,847`) -> `3.79%` (`203`/`5,363`, `-39.04%` shared) |
+
+### 7.3 Interactive Gate Non-Echo Coverage (`2/5 -> 5/5`)
+
+| Gate Identifier | Source File | Wave 1 No-Reprint / Est Tokens | Wave 2 No-Reprint / Est Tokens | Delta Est Tokens (%) |
+| --- | --- | ---: | ---: | ---: |
+| `apply-wave:step_0_explore_first_gate` | `skills/apply-wave/SKILL.md` | **no** / 704 | **yes** / 526 | -178 (-25.28%) |
+| `apply-wave:pre_step_1_execution_plan_gate` | `skills/apply-wave/SKILL.md` | **no** / 579 | **yes** / 446 | -133 (-22.97%) |
+| `apply-wave:step_4_commit_plan_gate` | `skills/apply-wave/SKILL.md` | **yes** / 2,230 | **yes** / 1,749 | -481 (-21.57%) |
+| `plan-waves:tier_1_2_explore_first_gate` | `skills/plan-waves/SKILL.md` | **no** / 561 | **yes** / 444 | -117 (-20.86%) |
+| `plan-waves:tier_1_2_commit_plan_gate` | `skills/plan-waves/SKILL.md` | **yes** / 775 | **yes** / 692 | -83 (-10.71%) |
+| **Total (5 Gates)** | — | **2/5** (`3` uncovered) / **4,849** | **5/5** (`0` uncovered) / **3,857** | **-992 (-20.46%)** |
+
+### 7.4 Hardened Effectiveness-First Invariants (**14/14 PASS**)
+
+- **Expanded Anchor Coverage (`12 -> 14`):** Added `apply-wave:pre_step_1_overlap_and_tier_stop` (overlapping files / ambiguous ordering, tier overrides, and Pre-Step 1 confirmation stop) and `plan-waves:tier_3_split_step_4_sync` (synchronized Tier 3 summary with auto-commit vs. approve + SHAs / no reprint).
+- **Hardened Commit Plan Approval Anchor:** Broadened `plan-waves:commit_plan_approval_and_no_reprint` regex to match both `Never run \`git commit\`` and `Never run \`git add\` or \`git commit\`` phrasings.
+- **5/5 Gate Non-Echo Enforcement:** `evaluate_check` in [`tests/token_benchmark.py`](../../tests/token_benchmark.py) now fails `--check` whenever `gates_without_no_reprint_rule > 0` (reporting each offending gate name), verified by negative mutation tests in [`tests/test_token_benchmark.py`](../../tests/test_token_benchmark.py).
