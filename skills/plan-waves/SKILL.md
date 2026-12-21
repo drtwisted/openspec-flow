@@ -93,6 +93,7 @@ Applies before creating or editing **any** new OpenSpec planning files (`openspe
 1. **Default (required):** Run `openspec-explore` (`/openspec-explore`) to investigate the codebase, trade-offs, and open questions interactively with the user before authoring files. Explore finishes only after the user aligns on resolved choices/recommended defaults—never run a silent same-turn "explore".
 2. **Fast-path exception (ONLY when genuinely obvious):** Applies ONLY when contracts, scope, and trade-offs are already settled upstream with **zero substantive unsettled Open Questions**. Present a **brief description** of planned deliverables/breakdown AND **why** skipping explore is safe, then **STOP and ask the user to confirm**.
 3. **Never skip `openspec-explore` silently—upfront urgency does not waive this gate.** If substantive Open Questions remain, or the user declines fast-path, enter `openspec-explore`.
+4. **Post-alignment non-echo:** Once aligned in `openspec-explore` or after fast-path confirmation, record the attended decision and proceed directly—do **not** reprint already-confirmed fast-path summaries or explore option tables (emit only a brief delta note if adjusted).
 
 ## OpenSpec Sub-Skill & Availability Policy
 
