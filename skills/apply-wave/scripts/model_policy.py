@@ -950,6 +950,102 @@ def atomic_write_text(path: Path, content: str) -> None:
         raise
 
 
+def parse_available_models(raw: str | None) -> list[str]:
+    """Parse comma-separated live model names, trimming whitespace and preserving order."""
+    if not raw:
+        return []
+    seen: set[str] = set()
+    models: list[str] = []
+    for part in raw.split(","):
+        cleaned = part.strip()
+        if not cleaned or cleaned in seen:
+            continue
+        seen.add(cleaned)
+        models.append(cleaned)
+    return models
+
+
+def _is_orchestrator_exclude_pattern(pattern: str) -> bool:
+    """Return True if a compiled/validated regex targets Orchestrator entries."""
+    if re.search(pattern, "Orchestrator", re.IGNORECASE) is not None:
+        return True
+    return "orchestrator" in pattern.lower() and (
+        re.search(pattern, "Orchestrator ()", re.IGNORECASE) is not None
+    )
+
+
+def is_model_excluded(
+    model_name: str,
+    exclude_patterns: list[str],
+    allow_orchestrator: bool = False,
+) -> bool:
+    """Return True if model_name matches any active exclude_patterns regex."""
+    for pattern in exclude_patterns:
+        try:
+            compiled = re.compile(pattern)
+        except re.error as exc:
+            raise PolicyError(f"Invalid exclude pattern {pattern!r}: {exc}") from exc
+        if allow_orchestrator and _is_orchestrator_exclude_pattern(pattern):
+            continue
+        if compiled.search(model_name):
+            return True
+    return False
+
+
+def resolve_band(
+    effective: EffectivePolicy,
+    band: str,
+    available: list[str] | None = None,
+    allow_orchestrator: bool = False,
+) -> dict[str, Any]:
+    """Resolve the model for a band using live available models with fallback tier."""
+    if band not in BAND_ORDER:
+        raise PolicyError(
+            f"Unknown band '{band}'; expected one of {', '.join(BAND_ORDER)}"
+        )
+    if effective.errors:
+        raise PolicyError(
+            "Invalid active policy:\n- " + "\n- ".join(effective.errors)
+        )
+
+    band_cfg = effective.policy["bands"][band]
+    exclude_patterns = list(effective.policy.get("exclude_patterns", []))
+    prefer = list(band_cfg["prefer"])
+    fallback = str(band_cfg["fallback"])
+    requires_confirmation = bool(band_cfg["requires_confirmation"])
+
+    allowed_candidates: set[str] = set()
+    if available:
+        for candidate in available:
+            cleaned = candidate.strip()
+            if cleaned and not is_model_excluded(
+                cleaned,
+                exclude_patterns,
+                allow_orchestrator=allow_orchestrator,
+            ):
+                allowed_candidates.add(cleaned)
+
+    selected_model = fallback
+    source = "fallback"
+    for preferred in prefer:
+        if preferred in allowed_candidates:
+            selected_model = preferred
+            source = "exact"
+            break
+
+    return {
+        "band": band,
+        "selected_model": selected_model,
+        "source": source,
+        "requires_confirmation": requires_confirmation,
+        "next_band": BAND_NEXT[band],
+        "fallback": fallback,
+        "prefer": prefer,
+        "configured": effective.configured,
+        "sources": [str(p) for p in effective.active_sources],
+    }
+
+
 def emit_output(payload: Any, text: str, as_json: bool) -> None:
     if as_json:
         print(json.dumps(payload, indent=2))
@@ -1040,6 +1136,98 @@ def cmd_validate(args: argparse.Namespace, openspec_dir: Path | None, as_json: b
     return 0 if ok else 1
 
 
+def cmd_resolve(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
+    effective = load_effective_policy(openspec_dir)
+    available = parse_available_models(args.available)
+    result = resolve_band(
+        effective,
+        args.band,
+        available=available,
+        allow_orchestrator=bool(args.allow_orchestrator),
+    )
+    confirm_str = "true" if result["requires_confirmation"] else "false"
+    next_str = result["next_band"] if result["next_band"] is not None else "none"
+    text = (
+        f"{result['band']}: {result['selected_model']} "
+        f"(source={result['source']}, confirm={confirm_str}, next={next_str})"
+    )
+    emit_output(result, text, as_json)
+    return 0
+
+
+def cmd_show(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
+    effective = load_effective_policy(openspec_dir)
+    if effective.errors:
+        raise PolicyError(
+            "Invalid active policy:\n- " + "\n- ".join(effective.errors)
+        )
+
+    available = parse_available_models(args.available)
+    allow_orchestrator = bool(args.allow_orchestrator)
+
+    bands_payload: dict[str, dict[str, Any]] = {}
+    for band_name in BAND_ORDER:
+        resolved = resolve_band(
+            effective,
+            band_name,
+            available=available,
+            allow_orchestrator=allow_orchestrator,
+        )
+        bands_payload[band_name] = {
+            "selected_model": resolved["selected_model"],
+            "source": resolved["source"],
+            "prefer": resolved["prefer"],
+            "fallback": resolved["fallback"],
+            "requires_confirmation": resolved["requires_confirmation"],
+            "next_band": resolved["next_band"],
+        }
+
+    sources = [str(p) for p in effective.active_sources]
+    project_path_str = str(effective.project_path) if effective.project_path is not None else None
+    exclude_patterns = list(effective.policy["exclude_patterns"])
+    retry_escalation = dict(effective.policy["retry_escalation"])
+
+    payload = {
+        "configured": effective.configured,
+        "sources": sources,
+        "global_path": str(effective.global_path),
+        "project_path": project_path_str,
+        "exclude_patterns": exclude_patterns,
+        "retry_escalation": retry_escalation,
+        "bands": bands_payload,
+    }
+
+    status_label = "configured" if effective.configured else "unconfigured (built-in defaults preview)"
+    sources_label = ", ".join(sources) if sources else "none"
+    excludes_label = ", ".join(exclude_patterns) if exclude_patterns else "none"
+    lines = [
+        f"Status: {status_label}",
+        f"Active sources: {sources_label}",
+        f"Global path: {effective.global_path}",
+        f"Project path: {project_path_str if project_path_str is not None else 'none'}",
+        (
+            "Retry escalation: "
+            f"logic_gap={retry_escalation['logic_gap_step_up_after']}, "
+            f"mechanical_miss={retry_escalation['mechanical_miss_step_up_after']}"
+        ),
+        f"Exclude patterns: {excludes_label}",
+        "",
+        "| Band | Selected | Source | Confirm | Next | Fallback |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for band_name in BAND_ORDER:
+        entry = bands_payload[band_name]
+        confirm_str = "true" if entry["requires_confirmation"] else "false"
+        next_str = entry["next_band"] if entry["next_band"] is not None else "none"
+        lines.append(
+            f"| {band_name} | {entry['selected_model']} | {entry['source']} | "
+            f"{confirm_str} | {next_str} | {entry['fallback']} |"
+        )
+
+    emit_output(payload, "\n".join(lines), as_json)
+    return 0
+
+
 def add_common_flags(parser: argparse.ArgumentParser, suppress_defaults: bool = False) -> None:
     default_dir: Any = argparse.SUPPRESS if suppress_defaults else None
     default_json: Any = argparse.SUPPRESS if suppress_defaults else False
@@ -1107,6 +1295,45 @@ def build_parser() -> argparse.ArgumentParser:
         help="Enforce strict schema and verifier-floor validation.",
     )
 
+    # resolve
+    p_resolve = subparsers.add_parser(
+        "resolve",
+        help="Resolve a band against live available models with fallback.",
+    )
+    add_common_flags(p_resolve, suppress_defaults=True)
+    p_resolve.add_argument(
+        "--band",
+        required=True,
+        help=f"Capability band to resolve ({', '.join(BAND_ORDER)}).",
+    )
+    p_resolve.add_argument(
+        "--available",
+        default=None,
+        help="Comma-separated list of live available models.",
+    )
+    p_resolve.add_argument(
+        "--allow-orchestrator",
+        action="store_true",
+        help="Allow Orchestrator (*) models otherwise excluded by exclude_patterns.",
+    )
+
+    # show
+    p_show = subparsers.add_parser(
+        "show",
+        help="Show effective policy state, active sources, and resolved band table.",
+    )
+    add_common_flags(p_show, suppress_defaults=True)
+    p_show.add_argument(
+        "--available",
+        default=None,
+        help="Comma-separated list of live available models.",
+    )
+    p_show.add_argument(
+        "--allow-orchestrator",
+        action="store_true",
+        help="Allow Orchestrator (*) models otherwise excluded by exclude_patterns.",
+    )
+
     return parser
 
 
@@ -1120,6 +1347,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_init(args, openspec_dir, as_json)
         if args.command == "validate":
             return cmd_validate(args, openspec_dir, as_json)
+        if args.command == "resolve":
+            return cmd_resolve(args, openspec_dir, as_json)
+        if args.command == "show":
+            return cmd_show(args, openspec_dir, as_json)
         raise PolicyError(f"Unknown command: {args.command}")
     except PolicyError as exc:
         if as_json:
