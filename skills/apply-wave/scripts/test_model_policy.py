@@ -350,6 +350,103 @@ class ModelPolicyUnitTestCase(unittest.TestCase):
         self.assertEqual(effective.policy["bands"]["mechanical"], model_policy.DEFAULT_POLICY["bands"]["mechanical"])
         self.assertEqual(effective.policy["exclude_patterns"], model_policy.DEFAULT_POLICY["exclude_patterns"])
 
+    def test_parse_available_models_and_exclusion_filtering(self) -> None:
+        self.assertEqual(model_policy.parse_available_models(None), [])
+        self.assertEqual(model_policy.parse_available_models(""), [])
+        self.assertEqual(model_policy.parse_available_models(" , , "), [])
+        self.assertEqual(
+            model_policy.parse_available_models(
+                " Gemini Hydrogen (High) , Gemini Neon (High), Gemini Hydrogen (High) "
+            ),
+            ["Gemini Hydrogen (High)", "Gemini Neon (High)"],
+        )
+
+        patterns = [r"^Orchestrator\b", r"Carbon"]
+        self.assertTrue(model_policy.is_model_excluded("Orchestrator (Neon)", patterns))
+        self.assertTrue(model_policy.is_model_excluded("Gemini Carbon (High)", patterns))
+        self.assertFalse(model_policy.is_model_excluded("Gemini Neon (High)", patterns))
+
+        # allow_orchestrator bypasses Orchestrator patterns, keeps non-Orchestrator patterns
+        self.assertFalse(
+            model_policy.is_model_excluded(
+                "Orchestrator (Neon)", patterns, allow_orchestrator=True
+            )
+        )
+        self.assertTrue(
+            model_policy.is_model_excluded(
+                "Gemini Carbon (High)", patterns, allow_orchestrator=True
+            )
+        )
+        # Non-orchestrator pattern matching 'Neon' still excludes 'Orchestrator (Neon)'
+        self.assertTrue(
+            model_policy.is_model_excluded(
+                "Orchestrator (Neon)", [r"^Orchestrator\b", r"Neon"], allow_orchestrator=True
+            )
+        )
+
+        with self.assertRaises(model_policy.PolicyError):
+            model_policy.is_model_excluded("Gemini Neon (High)", ["[unclosed"])
+
+    def test_resolve_band_degradation_and_next_band_chain(self) -> None:
+        effective = model_policy.load_effective_policy(self.openspec_dir)
+        self.assertEqual(effective.errors, [])
+
+        # Exact match prefers first available entry in prefer chain
+        res_exact = model_policy.resolve_band(
+            effective,
+            "routine",
+            available=["Gemini Hydrogen (High)", "Gemini Helium (High)"],
+        )
+        self.assertEqual(res_exact["selected_model"], "Gemini Helium (High)")
+        self.assertEqual(res_exact["source"], "exact")
+        self.assertFalse(res_exact["requires_confirmation"])
+        self.assertEqual(res_exact["next_band"], "complex")
+
+        # Degrades from Helium -> Hydrogen when Helium is absent
+        res_degraded = model_policy.resolve_band(
+            effective,
+            "routine",
+            available=["Gemini Hydrogen (High)", "Gemini Neon (High)"],
+        )
+        self.assertEqual(res_degraded["selected_model"], "Gemini Hydrogen (High)")
+        self.assertEqual(res_degraded["source"], "exact")
+
+        # Falls back cleanly when available is absent or contains only abstract tiers
+        for avail in (None, [], ["inherit", "flash_lite", "flash", "pro"]):
+            res_fb = model_policy.resolve_band(effective, "complex", available=avail)
+            self.assertEqual(res_fb["selected_model"], "pro")
+            self.assertEqual(res_fb["source"], "fallback")
+            self.assertEqual(res_fb["next_band"], "complex_high")
+
+        expected_chain = {
+            "mechanical": ("flash_lite", False, "routine"),
+            "routine": ("flash", False, "complex"),
+            "complex": ("pro", False, "complex_high"),
+            "complex_high": ("pro", False, "ceiling"),
+            "verifier": ("inherit", False, "ceiling"),
+            "ceiling": ("pro", True, None),
+        }
+        for band_name, (fallback, confirm, next_band) in expected_chain.items():
+            resolved = model_policy.resolve_band(effective, band_name, available=None)
+            self.assertEqual(resolved["selected_model"], fallback)
+            self.assertEqual(resolved["source"], "fallback")
+            self.assertEqual(resolved["requires_confirmation"], confirm)
+            self.assertEqual(resolved["next_band"], next_band)
+
+        with self.assertRaises(model_policy.PolicyError):
+            model_policy.resolve_band(effective, "invalid_band")
+
+        broken = model_policy.EffectivePolicy(
+            policy=effective.policy,
+            configured=True,
+            active_sources=[],
+            global_path=effective.global_path,
+            project_path=effective.project_path,
+            errors=["bad.yaml:1: broken"],
+        )
+        with self.assertRaises(model_policy.PolicyError):
+            model_policy.resolve_band(broken, "complex")
+
 
 class ModelPolicyCliTestCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -402,6 +499,8 @@ class ModelPolicyCliTestCase(unittest.TestCase):
     def test_help_and_validate_defaults_when_unconfigured(self) -> None:
         help_proc = self.run_cli("--help")
         self.assertIn("init", help_proc.stdout)
+        self.assertIn("show", help_proc.stdout)
+        self.assertIn("resolve", help_proc.stdout)
         self.assertIn("validate", help_proc.stdout)
 
         # Outside any openspec repo and without config files -> valid defaults, configured=False
@@ -504,6 +603,191 @@ class ModelPolicyCliTestCase(unittest.TestCase):
         self.assertEqual(len(vf_data["errors"]), 2)
         self.assertTrue(any(":3:" in e and "Verifier floor" in e for e in vf_data["errors"]))
         self.assertTrue(any(":4:" in e and "Verifier floor" in e for e in vf_data["errors"]))
+
+    def test_resolve_cli_live_enum_degradation_and_orchestrator_override(self) -> None:
+        # Helium absent -> degrades to Hydrogen
+        proc_json = self.run_cli(
+            "resolve",
+            "--band",
+            "routine",
+            "--available",
+            "Gemini Hydrogen (High),Gemini Neon (High),Orchestrator (Neon)",
+            "--json",
+        )
+        payload = json.loads(proc_json.stdout)
+        self.assertEqual(payload["band"], "routine")
+        self.assertEqual(payload["selected_model"], "Gemini Hydrogen (High)")
+        self.assertEqual(payload["source"], "exact")
+        self.assertFalse(payload["requires_confirmation"])
+        self.assertEqual(payload["next_band"], "complex")
+        self.assertFalse(payload["configured"])
+
+        proc_text = self.run_cli(
+            "resolve",
+            "--band",
+            "routine",
+            "--available",
+            "Gemini Hydrogen (High),Gemini Neon (High),Orchestrator (Neon)",
+        )
+        self.assertEqual(
+            proc_text.stdout.strip(),
+            "routine: Gemini Hydrogen (High) (source=exact, confirm=false, next=complex)",
+        )
+
+        # Missing or abstract-only --available falls back cleanly
+        for extra_args in ([], ["--available", "inherit,flash_lite,flash,pro"]):
+            fb_proc = self.run_cli("resolve", "--band", "complex", *extra_args, "--json")
+            fb_data = json.loads(fb_proc.stdout)
+            self.assertEqual(fb_data["selected_model"], "pro")
+            self.assertEqual(fb_data["source"], "fallback")
+            self.assertFalse(fb_data["requires_confirmation"])
+            self.assertEqual(fb_data["next_band"], "complex_high")
+
+        # Ceiling confirmation & next=none
+        ceiling_text = self.run_cli(
+            "resolve",
+            "--band",
+            "ceiling",
+            "--available",
+            "Gemini Carbon (Medium)",
+        )
+        self.assertEqual(
+            ceiling_text.stdout.strip(),
+            "ceiling: Gemini Carbon (Medium) (source=exact, confirm=true, next=none)",
+        )
+
+        # Custom prefer including Orchestrator (Neon): excluded by default, allowed with --allow-orchestrator
+        project_file = self.openspec_dir / "model-policy.yaml"
+        project_file.write_text(
+            "bands:\n"
+            "  complex_high:\n"
+            '    prefer: ["Orchestrator (Neon)", "Gemini Neon (High)"]\n',
+            encoding="utf-8",
+        )
+
+        skipped_orch = json.loads(
+            self.run_cli(
+                "resolve",
+                "--band",
+                "complex_high",
+                "--available",
+                "Orchestrator (Neon),Gemini Neon (High)",
+                "--json",
+            ).stdout
+        )
+        self.assertEqual(skipped_orch["selected_model"], "Gemini Neon (High)")
+        self.assertEqual(skipped_orch["source"], "exact")
+        self.assertTrue(skipped_orch["configured"])
+
+        fallback_orch = json.loads(
+            self.run_cli(
+                "resolve",
+                "--band",
+                "complex_high",
+                "--available",
+                "Orchestrator (Neon)",
+                "--json",
+            ).stdout
+        )
+        self.assertEqual(fallback_orch["selected_model"], "pro")
+        self.assertEqual(fallback_orch["source"], "fallback")
+
+        allowed_orch = json.loads(
+            self.run_cli(
+                "resolve",
+                "--band",
+                "complex_high",
+                "--available",
+                "Orchestrator (Neon),Gemini Neon (High)",
+                "--allow-orchestrator",
+                "--json",
+            ).stdout
+        )
+        self.assertEqual(allowed_orch["selected_model"], "Orchestrator (Neon)")
+        self.assertEqual(allowed_orch["source"], "exact")
+
+    def test_show_unconfigured_vs_configured_and_layered_override(self) -> None:
+        live_csv = "Gemini Helium (Medium),Gemini Hydrogen (Medium),Gemini Hydrogen (High),Gemini Neon (High)"
+
+        # Before init -> unconfigured preview
+        pre_text = self.run_cli("show", "--available", live_csv).stdout
+        self.assertIn("Status: unconfigured (built-in defaults preview)", pre_text)
+        self.assertIn("Active sources: none", pre_text)
+        self.assertIn("| Band | Selected | Source | Confirm | Next | Fallback |", pre_text)
+        self.assertIn("| mechanical | Gemini Helium (Medium) | exact | false | routine | flash_lite |", pre_text)
+        self.assertIn("| routine | Gemini Hydrogen (High) | exact | false | complex | flash |", pre_text)
+        self.assertIn("| complex | pro | fallback | false | complex_high | pro |", pre_text)
+
+        pre_json = json.loads(self.run_cli("show", "--available", live_csv, "--json").stdout)
+        self.assertFalse(pre_json["configured"])
+        self.assertEqual(pre_json["sources"], [])
+        self.assertEqual(Path(pre_json["global_path"]), self.global_policy.resolve())
+        self.assertEqual(Path(pre_json["project_path"]), (self.openspec_dir / "model-policy.yaml").resolve())
+        self.assertEqual(list(pre_json["bands"].keys()), list(model_policy.BAND_ORDER))
+        self.assertEqual(pre_json["bands"]["verifier"]["selected_model"], "Gemini Neon (High)")
+        self.assertEqual(pre_json["bands"]["verifier"]["source"], "exact")
+        self.assertEqual(pre_json["bands"]["complex"]["selected_model"], "pro")
+        self.assertEqual(pre_json["bands"]["complex"]["source"], "fallback")
+
+        # Without --available, verifier falls back to inherit
+        no_avail_json = json.loads(self.run_cli("show", "--json").stdout)
+        self.assertEqual(no_avail_json["bands"]["verifier"]["selected_model"], "inherit")
+        self.assertEqual(no_avail_json["bands"]["verifier"]["source"], "fallback")
+
+        # Initialize global and apply a layered project override
+        self.run_cli("init", "--global")
+        project_file = self.openspec_dir / "model-policy.yaml"
+        project_file.write_text(
+            "bands:\n"
+            "  mechanical:\n"
+            '    prefer: ["Gemini Hydrogen (Medium)"]\n'
+            "  complex_high:\n"
+            "    requires_confirmation: true\n",
+            encoding="utf-8",
+        )
+
+        post_text = self.run_cli("show", "--available", live_csv).stdout
+        self.assertIn("Status: configured", post_text)
+        self.assertIn(str(self.global_policy.resolve()), post_text)
+        self.assertIn(str(project_file.resolve()), post_text)
+        self.assertIn("| mechanical | Gemini Hydrogen (Medium) | exact | false | routine | flash_lite |", post_text)
+        self.assertIn("| complex_high | Gemini Neon (High) | exact | true | ceiling | pro |", post_text)
+
+        post_json = json.loads(self.run_cli("show", "--available", live_csv, "--json").stdout)
+        self.assertTrue(post_json["configured"])
+        self.assertEqual(
+            post_json["sources"],
+            [str(self.global_policy.resolve()), str(project_file.resolve())],
+        )
+        self.assertEqual(post_json["bands"]["mechanical"]["selected_model"], "Gemini Hydrogen (Medium)")
+        self.assertTrue(post_json["bands"]["complex_high"]["requires_confirmation"])
+        self.assertEqual(post_json["bands"]["complex_high"]["selected_model"], "Gemini Neon (High)")
+
+    def test_resolve_and_show_error_exits(self) -> None:
+        bad_band_text = self.run_cli("resolve", "--band", "unknown_band", expect_ok=False)
+        self.assertEqual(bad_band_text.returncode, 1)
+        self.assertIn("Unknown band 'unknown_band'", bad_band_text.stderr)
+
+        bad_band_json = self.run_cli("resolve", "--band", "unknown_band", "--json", expect_ok=False)
+        self.assertEqual(bad_band_json.returncode, 1)
+        err_payload = json.loads(bad_band_json.stderr)
+        self.assertIn("Unknown band 'unknown_band'", err_payload["error"])
+
+        project_file = self.openspec_dir / "model-policy.yaml"
+        project_file.write_text(
+            "bands:\n"
+            "  complex:\n"
+            "    fallback: invalid_tier\n",
+            encoding="utf-8",
+        )
+        bad_resolve = self.run_cli("resolve", "--band", "complex", expect_ok=False)
+        self.assertEqual(bad_resolve.returncode, 1)
+        self.assertIn("model-policy.yaml:3:", bad_resolve.stderr)
+
+        bad_show = self.run_cli("show", "--json", expect_ok=False)
+        self.assertEqual(bad_show.returncode, 1)
+        show_err = json.loads(bad_show.stderr)
+        self.assertIn("model-policy.yaml:3:", show_err["error"])
 
 
 if __name__ == "__main__":
