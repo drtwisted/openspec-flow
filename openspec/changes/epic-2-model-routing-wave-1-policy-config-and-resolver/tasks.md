@@ -6,7 +6,7 @@
 
 ## 2. Phase Planning and Execution Tracking
 
-- [ ] 2.1 Execute `epic-2-model-routing-wave-1-phase-1-schema-parser-and-merge` via `apply-wave`: implement built-in 6-band schema, strict stdlib YAML parser, layered per-field merge, `init`/`validate` CLI commands, and unit tests; verify with `python3 -m unittest discover -s skills/apply-wave/scripts -p 'test_model_policy.py' -v`
+- [x] 2.1 Execute `epic-2-model-routing-wave-1-phase-1-schema-parser-and-merge` via `apply-wave`: implement built-in 6-band schema, strict stdlib YAML parser, layered per-field merge, `init`/`validate` CLI commands, and unit tests; verify with `python3 -m unittest discover -s skills/apply-wave/scripts -p 'test_model_policy.py' -v`
 - [ ] 2.2 Execute `epic-2-model-routing-wave-1-phase-2-resolver-and-cli` via `apply-wave` (Depends on: `epic-2-model-routing-wave-1-phase-1-schema-parser-and-merge`): implement deterministic live-enum + abstract-tier resolver, `show`/`resolve` CLI commands, end-to-end subprocess tests, and verify with `python3 -m unittest discover -s skills/apply-wave/scripts -p 'test_*.py' -v`, `python3 scripts/sync_plugin.py --root .`, `python3 scripts/validate_plugin.py --root . --strict`, and `python3 scripts/package_codex.py --root . --check`
 
 ## Workflow follow-up
