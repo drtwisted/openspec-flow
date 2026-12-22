@@ -17,23 +17,32 @@ Follow this exact sequence for every phase. **Violating the letter of these gate
 
 ```text
 Step 0 [Neon High]: Resolve parent wave -> if planning incomplete: Explore Gate (auto-proceed if settled, else openspec-explore) -> promote/record decisions -> author & validate specs/design/tasks
-  -> Pre-Step 1 [Hybrid]: Auto-dispatch if valid & disjoint/single (else STOP -> confirm) -> record dispatch decision
-  -> Step 1 [Hydrogen High/Mid]: Delegate `openspec apply` to lower-tier `self` subagent(s) + micro-decisions + local checks (no git commit)
-  -> Step 2 [Neon High]: Fresh independent `self` verifier + `decisions.py validate --strict` -> loop until `VERDICT: PASS` (0 gaps; escalate after 2 failed fixes)
+  -> Pre-Step 1 [Hybrid]: Policy onboarding (if unconfigured) + auto-dispatch if valid, disjoint & non-ceiling (else STOP -> confirm) -> record dispatch decision
+  -> Step 1 [Policy: mechanical..complex_high]: Delegate `openspec apply` to resolved `self` subagent(s) + micro-decisions + local checks (no git commit)
+  -> Step 2 [Neon High+ verifier floor]: Fresh independent `self` verifier + `decisions.py validate --strict` -> loop until `VERDICT: PASS` (0 gaps; 1-fail logic-gap retry step-up)
   -> Step 3: Sync specs & archive phase + `decisions.py sync` -> tick parent wave (if final phase: validate, sync specs/decisions & archive parent)
   -> Step 4: Commit Gate [Simple clean footprint -> record commit -> local commits -> print Commit Plan w/ SHAs + unattended digest | else STOP -> Commit Plan + digest -> approve -> record commit -> local commits -> concise SHA/subject + clean status (no reprint)]
 ```
 
 ## Model Tier Policy
 
-| Role | Target Model & Effort | `invoke_subagent` Tier | Notes |
-|------|-----------------------|------------------------|-------|
-| **Orchestrator & Planning** (Steps 0, 3, 4) | **Neon** (High) | Current higher-tier session / `pro` | Specs, designs, orchestration |
-| **Implementation** (Step 1 `openspec apply`, Step 2 fixes) | **Hydrogen** (High) | `flash` | Escalate to `inherit`/`pro` (Neon High) after 2 failed attempts on same gap |
-| **Simple / Boilerplate Implementation** | **Hydrogen** (Mid) | `flash_lite` (or `flash`) | Trivial/mechanical tasks only (fixtures, simple docs/config) |
-| **Independent Verification** (Step 2 audit) | **Neon** (High) | `inherit` (or `pro`) | Fresh `self` subagent that did NOT write the code |
+Let `POLICY_CLI="python3 <skill-dir>/scripts/model_policy.py"` (layered YAML: `~/.config/openspec-flow/model-policy.yaml` global default `<` optional `openspec/model-policy.yaml` project override; editable anytime). **HARD STOP** if `python3` or `model_policy.py` cannot run or active YAML fails validation (prompt `(Recommended) Retry after I fix the environment` / `Stop workflow here` via native picker with plain-text fallback).
 
-*Dispatch note:* `invoke_subagent` uses tier enums (`pro` / `inherit` / `flash` / `flash_lite`); under `/swarm`, pin exact models via `swarm(action: "models")` / `swarm(action: "add", model: ...)`. Always state the dispatch mechanism and model tier/effort in the Execution Plan.
+| Band | Signal Rubric | Default Target | Abstract Fallback | Gate |
+|------|---------------|----------------|-------------------|------|
+| `mechanical` | Boilerplate, fixtures, docs, config, renames | `Helium` / `Hydrogen (Medium)` | `flash_lite` | Auto |
+| `routine` | Settled contracts, standard features/tests | `Helium` / `Hydrogen (High)` | `flash` | Auto |
+| `complex` | Multi-file logic, state, subtle edge cases | `Neon (Medium)` | `pro` | Auto |
+| `complex_high` | Coupled cross-module logic, high-risk refactors | `Neon (High)` | `pro` | Auto |
+| `verifier` | Step 2 independent full-suite audit (strict floor) | `Neon (High)` | `inherit` / `pro` | Floor (never downgraded) |
+| `ceiling` | Highest-cost tier (`Neon (XHigh)` / `Carbon`) | `Neon (XHigh)` / `Carbon` | `pro` | **HARD STOP** (`requires_confirmation: true`) |
+
+- **Live-enum authorization & fallback:** Invoking `apply-wave` explicitly authorizes passing the exact live `invoke_subagent` `Model (Effort)` value returned by `$POLICY_CLI resolve --band <band> --available "<live-csv>"` (or `/swarm` via `swarm(action: "models")` / `swarm(action: "add", model: ...)`) for bands with `requires_confirmation: false`. `Orchestrator (*)` variants are excluded for leaf subagents unless requested (`--allow-orchestrator`). When exact picker entries are absent (Workspace/Enterprise, partner main model, Claude Code, OpenCode, Codex), resolution automatically falls back to `flash_lite`/`flash`/`pro`/`inherit` (or harness equivalent).
+- **First-run onboarding gate (one-time when `configured: false`):** Before Pre-Step 1 dispatch, run `$POLICY_CLI show --available "<live-csv>" --json` (fails fast with `file:line` diagnostics on malformed YAML). If `configured` is `false`, render the resolved 6-band routing preview, cost ceiling, and editable file paths (`~/.config/openspec-flow/model-policy.yaml`, optional `openspec/model-policy.yaml`) in the message body and invoke the native picker (plain-text fallback; hint built-in `Other` for single-turn tweaks):
+  - `(Recommended) Save user-global policy (~/.config/openspec-flow/model-policy.yaml) and continue`
+  - `Save project policy (openspec/model-policy.yaml) and continue`
+  - `Use built-in defaults for this run without saving`
+  Run `$POLICY_CLI init --global` or `--project` if saving (applying any `Other` edits + `$POLICY_CLI validate --all --strict`), record an `attended`/`human` decision, and proceed without reprinting the preview table (**Post-confirmation non-echo**). When `configured` is `true`, skip onboarding silently.
 
 ## OpenSpec Sub-Skill & Availability Policy
 
@@ -82,26 +91,26 @@ Prefer the harness's native interactive question tool (`ask_question`, `AskUserQ
 ## Step 1: Resolve Execution Plan & Delegate `openspec apply`
 
 1. **Pre-Step 1 Execution Plan (Auto-Dispatch vs. Stop):**
-   - **Split:** `<= 5` sequential tasks -> 1 lower-tier `self` (`flash`; `flash_lite` for trivial tasks). `> 5` tasks or independent tracks -> parallel `self` subagents with disjoint file scopes (orchestrator ticks `tasks.md`).
-   - **Auto-dispatch** when `tasks.md` passed `openspec validate <phase> --strict`, scopes/order are unambiguous, and no unrequested tier overrides apply; record `$DECISIONS_CLI add` (`unattended`/`agent`, `dispatch`) first.
-   - **HARD STOP -> Present Execution Plan and wait for user confirmation** on overlapping files, ambiguous ordering, unrequested tier overrides, or review requests (split, task IDs, mechanism, tier/effort). Render the Execution Plan in the message body and prompt via native picker (plain-text fallback; hint built-in `Other` for adjustments): `(Recommended) Dispatch as planned` / `Run sequentially with single lower-tier implementer` / `Hold before implementation`; record `attended`/`human|joint` `dispatch` decision first.
+   - **Split & Classify:** `<= 5` sequential tasks -> 1 `self` implementer; `> 5` tasks or independent tracks -> parallel `self` subagents with disjoint file scopes (orchestrator ticks `tasks.md`). Classify each track (`mechanical`, `routine`, `complex`, `complex_high`, or `ceiling`) and resolve via `$POLICY_CLI resolve --band <band> --available "<live-csv>" --json`.
+   - **Auto-dispatch** when `tasks.md` passed `openspec validate <phase> --strict`, scopes/order are unambiguous, and every track resolves to an auto-dispatchable band (`requires_confirmation: false`) without unrequested tier overrides; record `$DECISIONS_CLI add` (`unattended`/`agent`, `dispatch`, capturing split, bands, resolved models, and `source`: `exact` or `fallback`) first.
+   - **HARD STOP -> Present Execution Plan and wait for user confirmation** on overlapping files, ambiguous ordering, any `ceiling` (`requires_confirmation: true`) jump or unrequested tier override, or review requests (split, task IDs, mechanism, bands, resolved models/tiers). Render the Execution Plan with band/model rationale in the message body and prompt via native picker (plain-text fallback; hint built-in `Other` for adjustments): `(Recommended) Dispatch as planned` / `Run sequentially with single policy-routed implementer` / `Hold before implementation`; record `attended`/`human|joint` `dispatch` decision first.
    - **Post-confirmation non-echo:** Once confirmed, dispatch directly—do **not** reprint the approved Execution Plan (brief delta only if adjusted).
-2. **Dispatch lower-tier `self` implementer(s)** (`flash`/`flash_lite`, or `Hydrogen` under `/swarm`):
+2. **Dispatch policy-routed `self` implementer(s)** (resolved exact `Model (Effort)`, fallback `flash_lite`/`flash`/`pro`/`inherit`, or `/swarm` pin):
    - **Context boundary:** Inline only `<phase>`, task IDs, disjoint file paths, active CLI fallback notice, current `[GAP-k]` retries, and non-disk user directives; pass `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/}` and parent-wave `design.md`/`tasks.md` by concrete path only—never paste spec/design prose.
    - Apply via `openspec-apply-change` (or `openspec instructions apply --change <phase> --json` fallback; stop if CLI fails), ticking `- [x]` only after checks pass (orchestrator ticks in parallel). Never `git commit`.
    - Record micro-decisions (`unattended`/`agent`, `implementation`) and directives (`attended`/`human`) via `$DECISIONS_CLI add ... --validate` (parallel: return tuples for sequential orchestrator recording); run local checks (`openspec validate <phase> --strict` only if spec/design/proposal changed).
    - **5-field return:** `Tasks`, `Files`, `Checks` (`<cmd> -> exit 0`), `Decisions` (`D-NNN` IDs if single; `- <title> | <choice> | <why>` tuples if parallel), `Blockers`.
-3. **Escalation:** Escalate to `inherit`/`pro` (`Neon High`) after 2 failed attempts on the same gap.
+3. **Smart Retry Escalation:** Step up immediately to `next_band` after `1` failed attempt on logic/spec/design `[GAP-k]` items (`logic_gap_step_up_after: 1`; keep `2` attempts on same band only for mechanical misses, `mechanical_miss_step_up_after: 2`), pausing for confirmation if `next_band` crosses into `ceiling`.
 
 ## Step 2: Independent Task-Completion Verification (Hard Gate)
 
 Self-review and urgency never substitute for Step 2.
 
-1. Dispatch a **fresh, independent higher-tier `self` verifier** (`inherit`/`pro` · `Neon High`) that did NOT write the phase; forbid source/spec edits (not read-only `research` if checks need cache/temp writes).
-2. Pass `<phase>`, CLI fallback/non-disk directives inline, and paths `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/,decisions/}` + `<parent-wave>/tasks.md` (never paste prose). Verifier must inspect `git status --short`, `git diff`, and untracked files, **freshly run** all checks + strict decision validation, and return:
+1. Dispatch a **fresh, independent higher-tier `self` verifier** resolved via `$POLICY_CLI resolve --band verifier --available "<live-csv>"` (strict floor: `Neon (High)` / `inherit` or `pro` min; never downgrade; `ceiling` audit requires confirmation) that did NOT write the phase; forbid source/spec edits (not read-only `research` if checks need cache/temp writes).
+2. Pass `<phase>`, CLI fallback/non-disk directives inline, and paths `openspec/changes/<phase>/{proposal.md,design.md,tasks.md,specs/,decisions/}` + `<parent-wave>/tasks.md` (never paste prose). Verifier must inspect `git status --short`, `git diff`, and untracked files, **freshly run** all checks + strict decision validation (plus `$POLICY_CLI validate --all --strict` ONLY if a policy YAML changed in this phase), and return:
    - **`VERDICT: PASS`:** Plain `Key:` lines only (no Markdown prose tables or raw stdout): `Tasks: N/N PASS (comma-separated IDs)`, `Specs: M/M requirements PASS`, `Workspace:` cleanliness, `Decisions: decisions.py validate --change <phase> --strict -> exit 0 (K/K valid; completeness)`, `Checks:` `<cmd> -> exit 0`, `Gaps: None`, `VERDICT: PASS`.
    - **`VERDICT: FAIL`:** Omit PASS-row tables; report `Tasks:`/`Specs:` counts/IDs, `Decisions:`, `Checks:`, `[GAP-k] <task/req> | <file:line> | <expected vs observed> | <minimal fix hint> | <verify cmd>`, and `VERDICT: FAIL`.
-3. **If `VERDICT: FAIL`:** Pass fix subagent only `attempt N of 2` (escalate to `Neon High`/`inherit` after 2 failures on same gap), current `[GAP-k]` bullets, affected files, and artifact paths—zero prior attempt logs—then dispatch a **fresh independent higher-tier `self` verifier** for mandatory **full-suite** (non-delta-only) re-verification on the final working tree until `VERDICT: PASS`. Never unilaterally descope (on 2-fail escalation or descope choice, render `[GAP-k]` / trade-offs and prompt via native picker with plain-text fallback and built-in `Other` hint: `(Recommended) Escalate to higher-tier model and retry` / `Descope failing item and update OpenSpec` / `Stop here for manual takeover`; descope still requires `openspec-update-change`, `attended`/`human` `verification` decision, strict re-validation, and re-verification).
+3. **If `VERDICT: FAIL`:** Pass fix subagent only `attempt N`, current `[GAP-k]` bullets, affected files, and artifact paths—zero prior attempt logs—apply smart retry step-up (`next_band` after `1` failure on logic/spec/design gaps, `2` on mechanical misses), then dispatch a **fresh independent higher-tier `self` verifier** for mandatory **full-suite** (non-delta-only) re-verification on the final working tree until `VERDICT: PASS`. Never unilaterally descope (if `next_band` crosses `ceiling`, escalation exhausts, or descope is needed, render `[GAP-k]` / trade-offs and prompt via native picker with plain-text fallback and built-in `Other` hint: `(Recommended) Escalate to higher-tier model and retry` / `Descope failing item and update OpenSpec` / `Stop here for manual takeover`; descope still requires `openspec-update-change`, `attended`/`human` `verification` decision, strict re-validation, and re-verification).
 4. Never enter Step 3 until fresh `VERDICT: PASS`; re-run Step 2 if any code/spec file changes afterward.
 
 ## Step 3: Sync Specs, Archive Phase & Update Parent Wave
@@ -151,14 +160,14 @@ Enter Step 3 **only after** Step 2 returns `VERDICT: PASS`.
      - `<path>` *(<reason>)*  *(or `None`)*
      ```
 3. **Evaluate the Simple Footprint Auto-Commit Gate:**
-   - **Auto-commit locally (unattended)** ONLY when **ALL** hold: (1) Step 2 `VERDICT: PASS` (0 gaps) and Step 3 checks/sync/archive cleanly passed; (2) `git status --short` has **zero** pre-existing/unrelated dirty files; (3) every touched path is strictly inside planned phase source files, related phase tests, and related OpenSpec artifacts (`openspec/changes/`, `openspec/specs/`, `openspec/decisions/`); (4) **NONE** of the denylist triggers below apply; (5) local-only Conventional Commits (never `git push`, tags, amend, or history rewrite).
+   - **Auto-commit locally (unattended)** ONLY when **ALL** hold: (1) Step 2 `VERDICT: PASS` (0 gaps) and Step 3 checks/sync/archive cleanly passed; (2) `git status --short` has **zero** pre-existing/unrelated dirty files; (3) every touched path is strictly inside planned phase source files, related phase tests, and related OpenSpec artifacts (`openspec/changes/`, `openspec/specs/`, `openspec/decisions/`, excluding `openspec/model-policy.yaml`); (4) **NONE** of the denylist triggers below apply; (5) local-only Conventional Commits (never `git push`, tags, amend, or history rewrite).
      - Before committing, record via `$DECISIONS_CLI add ... --validate` (`--mode unattended --actor agent --stage commit`, appends to `openspec/decisions/<phase>/`).
    - **HARD STOP -> Present Commit Plan + Unattended Digest and wait for explicit user approval** whenever **ANY** hold:
      - Pre-existing or unrelated dirty files in `git status --short`.
      - Dependency manifests or lockfiles (`package.json`, `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.toml`, `Cargo.lock`, `pyproject.toml`, `requirements*.txt`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `Gemfile*`, `pom.xml`, `build.gradle*`).
      - CI/CD workflows or pipelines (`.github/workflows/`, `.gitlab-ci.yml`, `.circleci/`).
      - Packaging, release, build-system, or install scripts.
-     - Agent or repo config (`.agents/`, `.claude/`, `.gemini/`, `AGENTS.md`, `CLAUDE.md`, `.gitignore`, `.editorconfig`, root lint/format/compiler configs).
+     - Agent, policy, or repo config (`.agents/`, `.claude/`, `.gemini/`, `AGENTS.md`, `CLAUDE.md`, `openspec/model-policy.yaml`, `.gitignore`, `.editorconfig`, root lint/format/compiler configs).
      - **Any** file deletions or renames outside OpenSpec archive moves (`openspec/changes/<name>/` -> `openspec/changes/archive/YYYY-MM-DD-<name>/`).
      - Any `git push`, release tagging, commit amending, or history rewriting.
      - When stopping, append `$DECISIONS_CLI summary --change <phase> --mode unattended --markdown` in the message body and invoke the native picker in the same turn (plain-text fallback; hint built-in `Other` for adjustments):
@@ -175,20 +184,20 @@ Enter Step 3 **only after** Step 2 returns `VERDICT: PASS`.
 
 | Excuse | Reality |
 |--------|---------|
-| "I'll implement Step 1 directly in this higher-tier session to save a subagent call." | Delegate Step 1 to lower-tier `Hydrogen` (`flash`/`flash_lite`) implementer(s); reserve `Neon High` for planning, verification, and 2-fail escalation. |
-| "Parallel tracks overlap or need tier overrides, but I'll auto-dispatch anyway." | Overlapping files or unrequested model tier overrides are Pre-Step 1 HARD STOP triggers. Present the Execution Plan and wait for confirmation. |
+| "I'll implement Step 1 directly in this higher-tier session to save a subagent call." | Delegate Step 1 to policy-routed `self` implementer(s) (`mechanical`..`complex_high` via `model_policy.py`); keep Step 2 at the strict `verifier` floor (`Neon High` / `inherit`). |
+| "Parallel tracks overlap, hit `ceiling`, or need tier overrides—auto-dispatch anyway." | Overlapping files, `ceiling` (`requires_confirmation: true`) jumps, or unrequested tier overrides are Pre-Step 1 HARD STOP triggers. Present the Execution Plan and wait for confirmation. |
 | "All tests passed and I checked it myself / user wants to skip Step 2." | Self-review and urgency never substitute for Step 2. Dispatch a fresh independent higher-tier `self` verifier until `VERDICT: PASS` (0 gaps). |
-| "Only one manifest/CI/dirty file changed—or user said 'commit everything'—auto-commit anyway." | Dirty trees, manifests/lockfiles, CI, packaging, agent/repo config, and non-archive deletions/renames are Step 4 HARD STOP triggers requiring explicit approval. |
+| "Only one manifest/CI/policy/dirty file changed—or user said 'commit everything'—auto-commit anyway." | Dirty trees, manifests/lockfiles, CI, packaging, `openspec/model-policy.yaml`, agent/repo config, and non-archive deletions/renames are Step 4 HARD STOP triggers requiring explicit approval. |
 | "Reprint the full Commit Plan and unattended digest after approval for completeness." | Both were reviewed before approval and unattended decisions didn't change. Skip `decisions.py summary` and print only concise SHAs/subjects, clean `git status`, and any adjustment delta. |
 | "Small open question—guess past Step 0 or code directly from handoff `proposal.md`." | Unsettled open questions, conflicting contracts, new dependencies, or breaking API/scope changes force interactive `openspec-explore`, and implementation requires `isPlanningComplete: true`. |
 | "Skip `decisions.py` recording/syncing or leave the completed parent wave un-archived." | Every gate decision MUST be recorded via `decisions.py`, strictly validated in Step 2, synced via `decisions.py sync`, and completed parent waves archived in Step 3. |
-| "The `openspec` CLI or `decisions.py` failed—hand-move files or skip tracking." | Unreadable `openspec-*` skill files auto-fallback to a working CLI, but a missing/broken `openspec` CLI or unrunnable `decisions.py` is an immediate HARD STOP. |
+| "The `openspec` CLI, `decisions.py`, or `model_policy.py` failed—hand-move files or skip checks." | Unreadable `openspec-*` skill files auto-fallback to a working CLI, but a missing/broken `openspec` CLI, unrunnable `decisions.py`, or failing `model_policy.py` / invalid policy YAML is an immediate HARD STOP. |
 
 ## Red Flags — STOP Immediately
 
 - Auto-proceeding past Step 0 with unsettled open questions, conflicting contracts, new dependencies, or breaking API/scope changes, or coding when `isPlanningComplete` is `false`.
-- Auto-dispatching overlapping parallel tracks or unrequested tier overrides in Pre-Step 1, or implementing Step 1 directly on the higher-tier model.
-- Entering Step 3 without a fresh independent Step 2 `VERDICT: PASS` (0 gaps) including `$DECISIONS_CLI validate --change <phase> --strict`.
+- Skipping first-run policy onboarding when `configured: false`, auto-dispatching overlapping tracks or `ceiling`/tier overrides in Pre-Step 1, or implementing Step 1 directly on the orchestrator session.
+- Entering Step 3 without a fresh independent Step 2 `VERDICT: PASS` (0 gaps) including `$DECISIONS_CLI validate --change <phase> --strict` (or downgrading Step 2 below the `verifier` floor).
 - Archiving without `$DECISIONS_CLI sync --change <phase>`, leaving `<parent-wave>/tasks.md` `[ ]`, or leaving a completed parent wave un-archived/un-synced.
-- Running `git commit` before Step 3 or before recording the Step 4 commit decision, auto-committing any denylist item/dirty tree, or pushing/tagging unasked.
-- Continuing past a missing/broken `openspec` CLI or unrunnable `decisions.py` instead of stopping and notifying the user.
+- Running `git commit` before Step 3 or before recording the Step 4 commit decision, auto-committing any denylist item (including `openspec/model-policy.yaml`) or dirty tree, or pushing/tagging unasked.
+- Continuing past a missing/broken `openspec` CLI, unrunnable `decisions.py`, or invalid/unrunnable `model_policy.py` instead of stopping and notifying the user.
