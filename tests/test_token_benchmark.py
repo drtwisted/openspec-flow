@@ -95,7 +95,7 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 20 mandatory structural anchors verified.",
+            "PASS: All 21 mandatory structural anchors verified.",
             "PASS/FAIL asymmetry ratio:",
         ):
             self.assertIn(expected, p_md.stdout)
@@ -328,10 +328,18 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         mutations = [
             ("skills/apply-wave/SKILL.md", r"Explore(?:-First)?\s+Gate", "Planning Check", "apply-wave:explore_first_gate"),
             ("skills/apply-wave/SKILL.md", r"\bHydrogen\b", "WorkerModel", "apply-wave:model_tier_policy"),
+            ("skills/apply-wave/SKILL.md", r"(?:model_policy\.py|\$POLICY_CLI)", "policy_tool", "apply-wave:model_tier_policy"),
+            ("skills/apply-wave/SKILL.md", r"flash_lite[^\n]*flash[^\n]*pro[^\n]*inherit", "fallback_tier", "apply-wave:model_tier_policy"),
             ("skills/apply-wave/SKILL.md", r"VERDICT:\s*FAIL", "VERDICT: DONE", "apply-wave:step_2_independent_verdict"),
             ("skills/apply-wave/SKILL.md", r"(?:decisions\.py|\$DECISIONS_CLI)\s+sync", "decisions.py noop", "apply-wave:step_3_archive_and_decision_sync"),
-            ("skills/apply-wave/SKILL.md", r"(?:do\s+\*{0,2}not\*{0,2}\s+reprint|no[- ]reprint|non[- ]echo)", "always summarize", "apply-wave:step_4_commit_denylist_and_no_reprint"),
+            ("skills/apply-wave/SKILL.md", r"openspec/model-policy\.yaml", "policy.yaml", "apply-wave:step_4_commit_denylist_and_no_reprint"),
+            ("skills/apply-wave/SKILL.md", tb._NO_REPRINT_RE.pattern, "always summarize", "apply-wave:step_4_commit_denylist_and_no_reprint"),
+            ("skills/apply-wave/SKILL.md", r"requires_confirmation:\s*true", "auto_confirm", "apply-wave:pre_step_1_overlap_and_tier_stop"),
             ("skills/apply-wave/SKILL.md", r"HARD STOP[^\n]*Execution Plan[^\n]*wait\s+for[^\n]*confirmation", "Proceed to dispatch", "apply-wave:pre_step_1_overlap_and_tier_stop"),
+            ("skills/apply-wave/SKILL.md", r"First-run onboarding gate[^\n]*configured:\s*false", "Onboarding check", "apply-wave:model_policy_onboarding_and_escalation"),
+            ("skills/apply-wave/SKILL.md", r"~/\.config/openspec-flow/model-policy\.yaml", "~/.policy.yaml", "apply-wave:model_policy_onboarding_and_escalation"),
+            ("skills/apply-wave/SKILL.md", r"strict\s+floor[^\n]*never\s+downgrade|Floor\s*\(never\s+downgraded\)", "best effort", "apply-wave:model_policy_onboarding_and_escalation"),
+            ("skills/apply-wave/SKILL.md", r"next_band[^\n]*after\s+`?1`?\s+fail", "same_band", "apply-wave:model_policy_onboarding_and_escalation"),
             ("skills/apply-wave/SKILL.md", r"-\s*\*\*Post-alignment non-echo:\*\*[^\n]*", "- Proceed to authoring.", "apply-wave:step_0_explore_first_gate"),
             ("skills/apply-wave/SKILL.md", r"-\s*\*\*Post-confirmation non-echo:\*\*[^\n]*", "- Dispatch directly.", "apply-wave:pre_step_1_execution_plan_gate"),
             ("skills/apply-wave/SKILL.md", r"[^\n]*(?:missing|broken)[^\n]*openspec[^\n]*", "openspec fallback", "apply-wave:broken_cli_hard_stops"),
@@ -393,7 +401,7 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         report = tb.run_benchmark(REPO_ROOT)
         inv = report["effectiveness_invariants"]
         self.assertTrue(inv["all_passed"], msg=inv["missing_anchors"])
-        self.assertEqual(inv["total_checks"], 20)
+        self.assertEqual(inv["total_checks"], 21)
         for skill_name in ("apply-wave", "plan-waves"):
             checks = {c["name"]: c for c in inv["skills"][skill_name]["checks"]}
             self.assertTrue(checks[f"{skill_name}:interactive_gate_prompting"]["passed"])

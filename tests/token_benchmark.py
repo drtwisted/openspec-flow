@@ -73,10 +73,15 @@ _APPLY_WAVE_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
         "model_tier_policy",
         (
             ("Model Tier Policy section", re.compile(r"Model Tier Policy", re.IGNORECASE)),
+            ("model_policy.py CLI integration", re.compile(r"(?:model_policy\.py|\$POLICY_CLI)")),
             ("Hydrogen lower-tier model", re.compile(r"\bHydrogen\b")),
             ("flash lower-tier dispatch", re.compile(r"\bflash\b")),
             ("Neon higher-tier model", re.compile(r"\bNeon\b")),
             ("inherit/pro higher-tier dispatch", re.compile(r"\b(?:inherit|pro)\b")),
+            (
+                "abstract-tier fallback rule",
+                re.compile(r"flash_lite[^\n]*flash[^\n]*pro[^\n]*inherit", re.IGNORECASE),
+            ),
         ),
     ),
     (
@@ -108,6 +113,7 @@ _APPLY_WAVE_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
             ),
             ("CI/CD workflow denylist", re.compile(r"CI/CD|workflows", re.IGNORECASE)),
             ("dirty tree denylist", re.compile(r"dirty\s+(?:files|trees?)", re.IGNORECASE)),
+            ("Step 4 project model-policy denylist", re.compile(r"openspec/model-policy\.yaml")),
             ("post-approval no-reprint rule", _NO_REPRINT_RE),
         ),
     ),
@@ -124,11 +130,39 @@ _APPLY_WAVE_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
             ),
             ("tier override stop trigger", re.compile(r"tier\s+overrides?", re.IGNORECASE)),
             (
+                "ceiling confirmation stop trigger",
+                re.compile(r"ceiling[^\n]*requires_confirmation:\s*true", re.IGNORECASE),
+            ),
+            (
                 "HARD STOP confirmation wait",
                 re.compile(
                     r"HARD STOP[^\n]*Execution Plan[^\n]*wait\s+for[^\n]*confirmation",
                     re.IGNORECASE,
                 ),
+            ),
+        ),
+    ),
+    (
+        "model_policy_onboarding_and_escalation",
+        (
+            (
+                "first-run onboarding gate",
+                re.compile(r"First-run onboarding gate[^\n]*configured:\s*false", re.IGNORECASE),
+            ),
+            (
+                "editable user-global policy path",
+                re.compile(r"~/\.config/openspec-flow/model-policy\.yaml"),
+            ),
+            (
+                "strict verifier floor",
+                re.compile(
+                    r"strict\s+floor[^\n]*never\s+downgrade|Floor\s*\(never\s+downgraded\)",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "1-fail logic-gap retry step-up",
+                re.compile(r"next_band[^\n]*after\s+`?1`?\s+fail", re.IGNORECASE),
             ),
         ),
     ),
