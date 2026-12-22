@@ -6,7 +6,7 @@
 
 ## 2. Wave Investigations and Phase Decomposition
 
-- [ ] 2.1 Investigate and plan Wave 1 (`epic-2-model-routing-wave-1-policy-config-and-resolver`) via `plan-waves` Tier 2: resolve Wave 1 Open Questions, author Wave 1 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-2-model-routing-wave-1-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-2-model-routing-wave-1-policy-config-and-resolver --strict`
+- [x] 2.1 Investigate and plan Wave 1 (`epic-2-model-routing-wave-1-policy-config-and-resolver`) via `plan-waves` Tier 2: resolve Wave 1 Open Questions, author Wave 1 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-2-model-routing-wave-1-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-2-model-routing-wave-1-policy-config-and-resolver --strict`
 - [ ] 2.2 Investigate and plan Wave 2 (`epic-2-model-routing-wave-2-skill-integration-and-onboarding`) via `plan-waves` Tier 2 after Wave 1 contracts settle: resolve Wave 2 Open Questions, author Wave 2 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-2-model-routing-wave-2-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-2-model-routing-wave-2-skill-integration-and-onboarding --strict`
 
 ## Workflow follow-up
