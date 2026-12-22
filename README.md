@@ -8,12 +8,12 @@ Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skil
 ## Included Skills
 
 - **`plan-waves`** ([skills/plan-waves/SKILL.md](skills/plan-waves/SKILL.md)): 3-tier just-in-time OpenSpec cascade for organizing epics into waves and waves into atomic phase handoffs behind an Explore-First Gate.
-- **`apply-wave`** ([skills/apply-wave/SKILL.md](skills/apply-wave/SKILL.md)): Autonomous wave phase execution with objective auto-proceed/hard-stop gates, independent verification, spec/decision syncing, and bundled zero-dependency Python 3 decision CLI (`python3 skills/apply-wave/scripts/decisions.py`).
+- **`apply-wave`** ([skills/apply-wave/SKILL.md](skills/apply-wave/SKILL.md)): Autonomous wave phase execution with objective auto-proceed/hard-stop gates, policy-driven subagent model routing (`python3 skills/apply-wave/scripts/model_policy.py`, layered `~/.config/openspec-flow/model-policy.yaml` + optional `openspec/model-policy.yaml`), independent verification, spec/decision syncing, and bundled zero-dependency Python 3 decision CLI (`python3 skills/apply-wave/scripts/decisions.py`).
 
 ## Prerequisites
 
 - **OpenSpec CLI (`openspec`)** installed and initialized in your target repository. Standard `openspec-*` skills are recommended; if they are unavailable, `apply-wave` automatically falls back to the `openspec` CLI.
-- **Python 3** (`python3`, stdlib only) for the bundled `decisions.py` CLI.
+- **Python 3** (`python3`, stdlib only) for the bundled `decisions.py` and `model_policy.py` CLIs.
 
 ## Installation
 
@@ -69,7 +69,7 @@ Install the generated archive from `dist/`, or copy `skills/plan-waves` and `ski
 
 ### Manual / Other Harnesses
 
-For other Agent Skills-compatible tools, copy or symlink both `skills/plan-waves` and `skills/apply-wave` into your harness's skills directory (for example, `.agents/skills/`). Keep both folders side-by-side so `plan-waves` can invoke `apply-wave`'s bundled `scripts/decisions.py`.
+For other Agent Skills-compatible tools, copy or symlink both `skills/plan-waves` and `skills/apply-wave` into your harness's skills directory (for example, `.agents/skills/`). Keep both folders side-by-side so `plan-waves` can invoke `apply-wave`'s bundled `scripts/decisions.py`, and `apply-wave` can invoke `scripts/model_policy.py`.
 
 ## Maintenance
 
