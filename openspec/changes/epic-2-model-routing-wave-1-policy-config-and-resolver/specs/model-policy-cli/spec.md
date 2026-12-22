@@ -1,0 +1,56 @@
+## ADDED Requirements
+
+### Requirement: Uniform Six-Band Policy YAML Schema and Built-In Defaults
+The policy schema (`version: 1`) SHALL define six uniform capability bands (`mechanical`, `routine`, `complex`, `complex_high`, `verifier`, `ceiling`), each specifying `prefer` (ordered exact model strings), `fallback` (one of `flash_lite`, `flash`, `pro`, `inherit`), and `requires_confirmation` (boolean), alongside `exclude_patterns` and `retry_escalation` (`logic_gap_step_up_after`, `mechanical_miss_step_up_after`).
+
+#### Scenario: Built-in default policy matches balanced Approach 1 ladder
+- **WHEN** `model_policy.py` loads the built-in default policy with no config files on disk
+- **THEN** `mechanical` prefers `Gemini Helium (Medium)` then `Gemini Hydrogen (Medium)` (fallback `flash_lite`), `routine` prefers `Gemini Helium (High)` then `Gemini Hydrogen (High)` (fallback `flash`), `complex` prefers `Gemini Neon (Medium)` (fallback `pro`), `complex_high` prefers `Gemini Neon (High)` (fallback `pro`), `verifier` prefers `Gemini Neon (High)` (fallback `inherit`), `ceiling` prefers `Gemini Neon (XHigh)`, `Gemini Carbon (High)`, `Gemini Carbon (Medium)` (fallback `pro`, `requires_confirmation: true`), `exclude_patterns` includes `^Orchestrator\b`, and `retry_escalation` sets `logic_gap_step_up_after: 1` and `mechanical_miss_step_up_after: 2`
+
+### Requirement: Strict Stdlib YAML Subset Parsing and Schema Validation
+`model_policy.py` SHALL parse YAML using Python 3 standard library only, supporting 2-space nested maps, block lists, inline lists, quoted/unquoted strings, booleans, integers, and `#` comments, and `validate --strict` SHALL reject tabs, YAML anchors/aliases, duplicate keys, unknown keys, invalid types, missing required values, and invalid `verifier` floors with `file:line` diagnostics and non-zero exit code.
+
+#### Scenario: Unknown or misspelled key fails strict validation with line number
+- **WHEN** a hand-edited policy YAML contains an unknown key such as `preffer:` or a tab character
+- **THEN** `model_policy.py validate --strict` exits non-zero and prints a diagnostic identifying the file path, line number, and offending key or syntax error
+
+#### Scenario: Verifier band cannot be downgraded below flagship floor
+- **WHEN** a policy file sets `bands.verifier.fallback` to `flash` or `flash_lite`, or sets `bands.verifier.prefer` to a non-flagship model such as `Gemini Helium (High)` or `Gemini Hydrogen (High)`
+- **THEN** `model_policy.py validate --strict` exits non-zero and reports a verifier-floor invariant violation
+
+### Requirement: Layered Config Discovery and Per-Field Merge
+`model_policy.py` SHALL discover and merge layers in ascending precedence: built-in defaults < user-global config (`~/.config/openspec-flow/model-policy.yaml`, honoring `XDG_CONFIG_HOME` and `OPENSPEC_FLOW_POLICY_PATH`) < optional project override (`openspec/model-policy.yaml`, discovered via `--openspec-dir` or repo root), merging per field inside each band so partial overrides inherit unspecified fields.
+
+#### Scenario: Project file overrides one field inside a band while inheriting remaining fields
+- **WHEN** global config sets `bands.complex_high.prefer` and `fallback: pro`, and `openspec/model-policy.yaml` sets only `bands.complex_high.requires_confirmation: true`
+- **THEN** the merged policy sets `bands.complex_high.requires_confirmation` to `true` while preserving `prefer`, `fallback`, all other bands, `exclude_patterns`, and `retry_escalation` from global and built-in defaults
+
+#### Scenario: Environment variables isolate global config path for tests
+- **WHEN** `OPENSPEC_FLOW_POLICY_PATH` or `XDG_CONFIG_HOME` is set in the environment
+- **THEN** `model_policy.py` reads and writes the global config at the overridden path without touching the user's real `$HOME/.config/openspec-flow/model-policy.yaml`
+
+### Requirement: Deterministic Live-Enum Resolution with Abstract-Tier Fallback
+`model_policy.py resolve --band <name>` SHALL inspect the comma-separated live model list passed via `--available`, filter out entries matching `exclude_patterns` unless `--allow-orchestrator` is explicitly set, pick the first enabled entry in the band's `prefer` chain (`source: exact`), and automatically return the band's `fallback` tier (`source: fallback`) whenever `--available` is absent, empty, or contains no matching exact entry, alongside `requires_confirmation` and retry `next_band`.
+
+#### Scenario: Live enum selects first enabled exact model and degrades when preferred model is missing
+- **WHEN** `resolve --band routine --available "Gemini Hydrogen (High),Gemini Neon (High),Orchestrator (Neon)"` runs
+- **THEN** resolution skips unavailable `Gemini Helium (High)` and returns `Gemini Hydrogen (High)` with `source: exact`, `requires_confirmation: false`, and `next_band: complex`
+
+#### Scenario: Orchestrator entries are excluded for leaf subagents unless explicitly allowed
+- **WHEN** a custom preference list includes `Orchestrator (Neon)` and `--allow-orchestrator` is omitted
+- **THEN** resolution ignores `Orchestrator (Neon)` due to `exclude_patterns` and selects the next allowed model or fallback tier
+
+#### Scenario: Missing or non-matching live enum falls back cleanly to abstract tier
+- **WHEN** `resolve --band complex` runs with no `--available` list or with only `inherit,flash_lite,flash,pro`
+- **THEN** resolution returns `pro` with `source: fallback`, `requires_confirmation: false`, and `next_band: complex_high`
+
+### Requirement: Policy CLI Subcommands for Init, Show, Resolve, and Validate
+`skills/apply-wave/scripts/model_policy.py` SHALL expose four subcommands (`init`, `show`, `resolve`, `validate`) supporting `--json`, `--openspec-dir`, and deterministic non-zero exit codes on errors, while `show` renders active config status (`configured` vs `unconfigured`), editable file paths, and the resolved routing table for onboarding previews and human inspection.
+
+#### Scenario: Init writes a commented valid YAML config and refuses accidental overwrite without --force
+- **WHEN** `model_policy.py init --global` (or `--project`) runs on an absent target file
+- **THEN** it creates parent directories, writes the commented balanced default YAML, validates it in-process, and prints the written path; re-running without `--force` exits non-zero without clobbering user edits
+
+#### Scenario: Show reports unconfigured status before first init and active layered sources afterward
+- **WHEN** `model_policy.py show --available "<live-csv>"` runs before and after `init`
+- **THEN** before `init` it reports `configured: false` with the built-in preview table and target editable path(s), and after `init` it reports `configured: true` with active source layer(s) and resolved models per band
