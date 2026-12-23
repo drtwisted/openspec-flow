@@ -1,7 +1,7 @@
 {
   "name": "openspec-flow",
   "displayName": "OpenSpec Flow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skills.",
   "author": {
     "name": "OpenSpec Flow Maintainers"

@@ -4,3 +4,68 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- **release:** add stdlib release CLI, changelog init, and releasing docs (3965c49)
+- **skills:** integrate model_policy.py routing, first-run onboarding, and smart escalation (ca9a2ae)
+- **model-policy:** add live-enum/fallback resolver and resolve/show CLI subcommands (4322341)
+- **model-policy:** implement schema, stdlib YAML parser, layered merge, and init/validate CLI (1a65fc4)
+- **skills:** add native interactive gate prompting with plain-text fallback (9acfda5)
+- **apply-wave:** streamline Step 1/2 handoffs, 5-field returns, and asymmetric verifier contracts (c411783)
+- **decisions:** add hybrid auto-compact output, repo-relative text, and inline --validate (51ee54d)
+- **skills:** add post-alignment non-echo guardrails to all interactive gates (6badab6)
+- **benchmarks:** add stdlib 4-surface token benchmark harness (e91c85a)
+- **skills:** enforce epic-scoped 3-tier wave and phase naming (dfb36ab)
+- **skills:** add Codex openai.yaml metadata and fix script invocation hygiene (1bfc0cd)
+- **plugin:** scaffold multi-harness plugin manifests and sync tooling (19b09da)
+- **skills:** add autonomous decision-tracked wave workflow skills (8e0b038)
+- **decisions:** add portable zero-dependency OpenSpec decision CLI (c67b392)
+
+### Changed
+
+- **skills:** prune unchanged-state validations and JSON status/list dumps (a639a2d)
+- **skills:** compact apply-wave and plan-waves prompts in place (c3f70cf)
+- **skills:** rename skills to plan-waves and apply-wave (12fbcff)
+
+### Documentation
+
+- **openspec:** sync plugin-release-automation capability to main specs (58cfbe5)
+- **openspec:** sync token-footprint-benchmarking model-routing invariants to main specs (e2f8806)
+- **benchmarks:** refresh token baseline after Wave 2 model-routing integration (21ebf19)
+- **openspec:** sync wave-execution-autonomy model-routing updates to main specs (e751374)
+- **readme:** document bundled model_policy.py CLI and layered policy YAML (9489464)
+- **openspec:** sync subagent-model-routing capability to main specs (93e97ba)
+- **openspec:** plan epic-2-model-routing-wave-2-skill-integration-and-onboarding (5e30571)
+- **openspec:** sync model-policy-cli resolver and show/resolve requirements to main specs (f99e384)
+- **openspec:** sync model-policy-cli capability to main specs (6bf5545)
+- **openspec:** plan epic-2-model-routing-wave-1-policy-config-and-resolver (bbc9c17)
+- **openspec:** plan epic-2-model-routing (3956899)
+- **openspec:** sync wave-execution-autonomy capability to main specs (0486d5e)
+- **openspec:** sync token-footprint-benchmarking capability to main specs (c90f920)
+- **benchmarks:** refresh final Wave 4 baseline and append full-epic Wave 1 -> Wave 4 audit (d367ac7)
+- **openspec:** sync wave-execution-autonomy capability to main specs (26f30b7)
+- **openspec:** sync wave-execution-autonomy capability to main specs (4f8df65)
+- **benchmarks:** refresh Wave 3 token baseline and append audit results (6ab43ec)
+- **openspec:** sync openspec-decision-tracking capability to main specs (78cbbb4)
+- **openspec:** sync wave-execution-autonomy capability to main specs (038086e)
+- **benchmarks:** refresh Wave 2 token baseline and append audit results (e71be0b)
+- **openspec:** sync wave-execution-autonomy capability to main specs (93e36f0)
+- **openspec:** sync workflow-token-efficiency capability to main specs (1a4f725)
+- **openspec:** plan epic-1-token-efficiency-wave-4-handoff-and-verifier-slim (afab030)
+- **openspec:** plan epic-1-token-efficiency-wave-3-cli-and-validation-trim (4a35440)
+- **openspec:** plan epic-1-token-efficiency-wave-2-skill-prompt-compaction (5b010c7)
+- **openspec:** sync token-footprint-benchmarking capability to main specs (dbdd743)
+- **benchmarks:** commit Wave 1 token baseline and 4-surface audit report (1d6bd63)
+- **openspec:** sync token-footprint-benchmarking capability to main specs (9ec0088)
+- **openspec:** plan epic-1-token-efficiency-wave-1-baseline-and-benchmarks (42c2e4e)
+- **openspec:** plan epic-1-token-efficiency (ce0e3c5)
+- **openspec:** sync wave-naming-convention and wave-execution-autonomy specs (72be6bd)
+- **openspec:** sync wave-execution-autonomy capability to main specs (f27c0c6)
+- **skills:** eliminate duplicate Step 4 post-approval commit output (6e80e85)
+- **readme:** add prerequisites and multi-harness installation instructions (705a21d)
+- update README and main spec for plan-waves and apply-wave names (f630762)
+- **readme:** document OpenSpec Flow skills and plugin maintenance (39bf74b)
+- **openspec:** sync openspec-decision-tracking and wave-execution-autonomy specs (ed97b55)

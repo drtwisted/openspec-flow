@@ -1,6 +1,6 @@
 {
   "name": "openspec-flow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skills.",
   "type": "module",
   "main": ".opencode/plugins/openspec-flow.js"
