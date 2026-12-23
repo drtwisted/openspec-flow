@@ -24,6 +24,7 @@ CODEX_EXCLUDED_TOP_LEVEL: frozenset[str] = frozenset(
         ".antigravity-plugin",
         ".opencode",
         ".git",
+        ".github",
         ".superpowers",
         ".worktrees",
         "dist",
