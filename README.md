@@ -80,4 +80,22 @@ python3 scripts/sync_plugin.py --root .
 python3 scripts/validate_plugin.py --root . --strict
 python3 scripts/package_codex.py --root . --check
 python3 -m unittest discover -s skills/apply-wave/scripts -p 'test_*.py' -v
+python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
+
+## Releasing
+
+Preview a release without modifying files, commits, or tags:
+
+```bash
+python3 scripts/release.py 0.1.0 --dry-run
+```
+
+Cut a local release (`patch`, `minor`, `major`, or an explicit SemVer `X.Y.Z`) to update `agent-plugin.json`, sync all target manifests, run strict validation, Codex packaging checks, and all unit tests, prepend Conventional Commit notes to `CHANGELOG.md`, commit `chore(release): v<version>`, and create an annotated `v<version>` tag:
+
+```bash
+python3 scripts/release.py patch
+git push origin main --follow-tags
+```
+
+Pushing a `v*.*.*` tag triggers `.github/workflows/release.yml` to re-verify manifest parity, validation, and unit tests in CI and publish a GitHub Release with `openspec-flow-codex-v<version>.zip`, `openspec-flow-codex-v<version>.tar.gz`, and `SHA256SUMS.txt`.
