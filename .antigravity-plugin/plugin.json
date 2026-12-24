@@ -1,6 +1,6 @@
 {
   "name": "openspec-flow",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "OpenSpec Flow",
   "description": "Autonomous OpenSpec epic/wave planning, decision-tracked phase execution, and configurable model routing skills.",
   "author": {

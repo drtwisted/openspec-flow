@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-24
+
+### Added
+
+- **configure-models:** add configure-models skill and apply-wave cross-link (033c01a)
+- **model-policy:** add per-field layer provenance, show --layers, and diff simulation (870a08c)
+- **model-policy:** add built-in presets, sparse YAML renderer, and set/unset/reset CLI (18e5fc5)
+
+### Documentation
+
+- **openspec:** sync token-footprint-benchmarking capability to main specs (8cbd10e)
+- **openspec:** sync wave-execution-autonomy capability to main specs (fd0dc1c)
+- **plugin:** document configure-models in README and agent-plugin.json (52aa486)
+- **openspec:** sync model-routing-configuration capability to main specs (3082503)
+- **openspec:** plan epic-3-configure-models-wave-2-configure-models-skill (70b6ae3)
+- **openspec:** sync model-policy-cli capability to main specs (974f242)
+- **openspec:** sync model-policy-cli capability to main specs (b03ae8c)
+- **openspec:** plan epic-3-configure-models-wave-1-policy-cli-mutations (6f92627)
+- **openspec:** plan epic-3-configure-models (42c04d0)
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
