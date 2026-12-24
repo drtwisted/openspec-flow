@@ -87,6 +87,120 @@ DEFAULT_POLICY: dict[str, Any] = {
     },
 }
 
+PRESET_ORDER = ("economy", "balanced", "quality")
+
+PRESET_DESCRIPTIONS: dict[str, str] = {
+    "economy": (
+        "Lower-cost implementation bands with auto-dispatch; "
+        "flagship verifier floor and ceiling confirmation preserved."
+    ),
+    "balanced": "Default balanced Approach 1 routing across all six capability bands.",
+    "quality": (
+        "Higher-capability implementation bands with 1-fail mechanical retry step-up; "
+        "flagship verifier floor preserved."
+    ),
+}
+
+PRESETS: dict[str, dict[str, Any]] = {
+    "economy": {
+        "version": SCHEMA_VERSION,
+        "exclude_patterns": [r"^Orchestrator\b"],
+        "retry_escalation": {
+            "logic_gap_step_up_after": 1,
+            "mechanical_miss_step_up_after": 2,
+        },
+        "bands": {
+            "mechanical": {
+                "prefer": ["Gemini Helium (Medium)", "Gemini Hydrogen (Medium)"],
+                "fallback": "flash_lite",
+                "requires_confirmation": False,
+            },
+            "routine": {
+                "prefer": ["Gemini Helium (Medium)", "Gemini Hydrogen (Medium)"],
+                "fallback": "flash_lite",
+                "requires_confirmation": False,
+            },
+            "complex": {
+                "prefer": [
+                    "Gemini Helium (High)",
+                    "Gemini Hydrogen (High)",
+                    "Gemini Neon (Medium)",
+                ],
+                "fallback": "flash",
+                "requires_confirmation": False,
+            },
+            "complex_high": {
+                "prefer": ["Gemini Neon (Medium)", "Gemini Neon (High)"],
+                "fallback": "pro",
+                "requires_confirmation": False,
+            },
+            "verifier": {
+                "prefer": ["Gemini Neon (High)"],
+                "fallback": "inherit",
+                "requires_confirmation": False,
+            },
+            "ceiling": {
+                "prefer": [
+                    "Gemini Neon (XHigh)",
+                    "Gemini Carbon (High)",
+                    "Gemini Carbon (Medium)",
+                ],
+                "fallback": "pro",
+                "requires_confirmation": True,
+            },
+        },
+    },
+    "balanced": copy.deepcopy(DEFAULT_POLICY),
+    "quality": {
+        "version": SCHEMA_VERSION,
+        "exclude_patterns": [r"^Orchestrator\b"],
+        "retry_escalation": {
+            "logic_gap_step_up_after": 1,
+            "mechanical_miss_step_up_after": 1,
+        },
+        "bands": {
+            "mechanical": {
+                "prefer": ["Gemini Helium (High)", "Gemini Hydrogen (High)"],
+                "fallback": "flash",
+                "requires_confirmation": False,
+            },
+            "routine": {
+                "prefer": [
+                    "Gemini Neon (Medium)",
+                    "Gemini Helium (High)",
+                    "Gemini Hydrogen (High)",
+                ],
+                "fallback": "pro",
+                "requires_confirmation": False,
+            },
+            "complex": {
+                "prefer": ["Gemini Neon (High)", "Gemini Neon (Medium)"],
+                "fallback": "pro",
+                "requires_confirmation": False,
+            },
+            "complex_high": {
+                "prefer": ["Gemini Neon (High)"],
+                "fallback": "pro",
+                "requires_confirmation": False,
+            },
+            "verifier": {
+                "prefer": ["Gemini Neon (High)"],
+                "fallback": "inherit",
+                "requires_confirmation": False,
+            },
+            "ceiling": {
+                "prefer": [
+                    "Gemini Neon (XHigh)",
+                    "Gemini Carbon (High)",
+                    "Gemini Carbon (Medium)",
+                ],
+                "fallback": "pro",
+                "requires_confirmation": True,
+            },
+        },
+    },
+}
+
 _DOUBLE_QUOTE_ESCAPES = {
     "\\": "\\",
     '"': '"',
@@ -134,54 +248,134 @@ class _ListFrame:
     flush: bool = False
 
 
-def render_default_yaml() -> str:
-    """Render the commented balanced Approach 1 default policy YAML."""
-    bands = DEFAULT_POLICY["bands"]
-    retry = DEFAULT_POLICY["retry_escalation"]
-    lines = [
-        "# openspec-flow model routing policy (schema v1)",
-        "# Precedence: built-in defaults < global (~/.config/openspec-flow/model-policy.yaml) < project (openspec/model-policy.yaml)",
-        "# Overrides merge per field inside each band; omitted fields inherit from lower layers.",
-        "",
-        f"version: {SCHEMA_VERSION}",
-        "",
-        "# Regex patterns matching model names to exclude from automatic dispatch",
-        "# (unless --allow-orchestrator is passed explicitly).",
-        "exclude_patterns:",
-    ]
-    for pattern in DEFAULT_POLICY["exclude_patterns"]:
-        escaped = pattern.replace("\\", "\\\\").replace('"', '\\"')
-        lines.append(f'  - "{escaped}"')
+def get_preset(name: str) -> dict[str, Any]:
+    """Return a deep copy of a built-in named preset or raise PolicyError."""
+    if name not in PRESETS:
+        raise PolicyError(
+            f"Unknown preset '{name}'; valid presets are: {', '.join(PRESET_ORDER)}"
+        )
+    return copy.deepcopy(PRESETS[name])
 
-    lines.extend(
-        [
-            "",
-            "# Automatic retry escalation thresholds (failed attempts before stepping up one band).",
-            "retry_escalation:",
-            f"  logic_gap_step_up_after: {retry['logic_gap_step_up_after']}",
-            f"  mechanical_miss_step_up_after: {retry['mechanical_miss_step_up_after']}",
-            "",
-            "# Capability bands in ascending order.",
-            "# Allowed fallback tiers: flash_lite, flash, pro, inherit.",
-            "# Note: verifier band cannot use flash/flash_lite fallback or Helium/Hydrogen/Flash models.",
-            "bands:",
-        ]
+
+def _escape_double_quoted(value: str) -> str:
+    """Escape a string for strict 2-space double-quoted YAML serialization."""
+    return (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\b", "\\b")
+        .replace("\f", "\\f")
+        .replace("\n", "\\n")
+        .replace("\r", "\\r")
+        .replace("\t", "\\t")
     )
 
-    for band_name in BAND_ORDER:
-        cfg = bands[band_name]
-        lines.append(f"  {band_name}:")
-        lines.append("    prefer:")
-        for model_name in cfg["prefer"]:
-            escaped_model = model_name.replace("\\", "\\\\").replace('"', '\\"')
-            lines.append(f'      - "{escaped_model}"')
-        lines.append(f"    fallback: {cfg['fallback']}")
-        confirm_str = "true" if cfg["requires_confirmation"] else "false"
-        lines.append(f"    requires_confirmation: {confirm_str}")
-        if band_name != BAND_ORDER[-1]:
+
+def render_policy_yaml(
+    data: dict[str, Any],
+    *,
+    sparse: bool = False,
+    preset_name: str | None = None,
+) -> str:
+    """Render a full or sparse policy mapping as canonical 2-space YAML."""
+    lines: list[str] = []
+    if sparse:
+        lines.extend(
+            [
+                "# openspec-flow sparse project model routing overrides (schema v1)",
+                "# Precedence: built-in defaults < global (~/.config/openspec-flow/model-policy.yaml) < project (openspec/model-policy.yaml)",
+                "# Only explicitly overridden keys are stored here; omitted fields inherit from lower layers.",
+                "",
+            ]
+        )
+    else:
+        lines.append("# openspec-flow model routing policy (schema v1)")
+        if preset_name:
+            lines.append(f"# Preset: {preset_name}")
+        lines.extend(
+            [
+                "# Precedence: built-in defaults < global (~/.config/openspec-flow/model-policy.yaml) < project (openspec/model-policy.yaml)",
+                "# Overrides merge per field inside each band; omitted fields inherit from lower layers.",
+                "",
+            ]
+        )
+
+    if "version" in data:
+        lines.append(f"version: {data['version']}")
+    elif not sparse:
+        lines.append(f"version: {SCHEMA_VERSION}")
+
+    if "exclude_patterns" in data:
+        patterns = data["exclude_patterns"]
+        if lines and lines[-1] != "":
             lines.append("")
+        if not sparse:
+            lines.extend(
+                [
+                    "# Regex patterns matching model names to exclude from automatic dispatch",
+                    "# (unless --allow-orchestrator is passed explicitly).",
+                ]
+            )
+        if not patterns:
+            lines.append("exclude_patterns: []")
+        else:
+            lines.append("exclude_patterns:")
+            for pattern in patterns:
+                lines.append(f'  - "{_escape_double_quoted(str(pattern))}"')
+
+    if "retry_escalation" in data and isinstance(data["retry_escalation"], dict) and data["retry_escalation"]:
+        retry = data["retry_escalation"]
+        if lines and lines[-1] != "":
+            lines.append("")
+        if not sparse:
+            lines.append(
+                "# Automatic retry escalation thresholds (failed attempts before stepping up one band)."
+            )
+        lines.append("retry_escalation:")
+        for key in sorted(retry.keys()):
+            lines.append(f"  {key}: {retry[key]}")
+
+    if "bands" in data and isinstance(data["bands"], dict) and data["bands"]:
+        bands = data["bands"]
+        present_bands = [b for b in BAND_ORDER if b in bands]
+        extra_bands = [b for b in bands.keys() if b not in BAND_ORDER]
+        ordered_bands = present_bands + extra_bands
+        if ordered_bands:
+            if lines and lines[-1] != "":
+                lines.append("")
+            if not sparse:
+                lines.extend(
+                    [
+                        "# Capability bands in ascending order.",
+                        "# Allowed fallback tiers: flash_lite, flash, pro, inherit.",
+                        "# Note: verifier band cannot use flash/flash_lite fallback or Helium/Hydrogen/Flash models.",
+                    ]
+                )
+            lines.append("bands:")
+            for idx, band_name in enumerate(ordered_bands):
+                cfg = bands[band_name]
+                lines.append(f"  {band_name}:")
+                if "prefer" in cfg:
+                    prefer_list = cfg["prefer"]
+                    if not prefer_list:
+                        lines.append("    prefer: []")
+                    else:
+                        lines.append("    prefer:")
+                        for model_name in prefer_list:
+                            lines.append(f'      - "{_escape_double_quoted(str(model_name))}"')
+                if "fallback" in cfg:
+                    lines.append(f"    fallback: {cfg['fallback']}")
+                if "requires_confirmation" in cfg:
+                    confirm_str = "true" if cfg["requires_confirmation"] else "false"
+                    lines.append(f"    requires_confirmation: {confirm_str}")
+                if idx != len(ordered_bands) - 1:
+                    lines.append("")
 
     return "\n".join(lines) + "\n"
+
+
+def render_default_yaml() -> str:
+    """Render the commented balanced Approach 1 default policy YAML."""
+    return render_policy_yaml(DEFAULT_POLICY, sparse=False)
 
 
 def _join_path(prefix: str, key: str) -> str:
@@ -1053,9 +1247,10 @@ def emit_output(payload: Any, text: str, as_json: bool) -> None:
         print(text)
 
 
-def cmd_init(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
-    if args.project:
-        scope = "project"
+def _resolve_scope_target(
+    is_project: bool, openspec_dir: Path | None
+) -> tuple[str, Path]:
+    if is_project:
         if openspec_dir is None:
             raise PolicyError(
                 "Could not discover an 'openspec/' directory for --project. "
@@ -1063,32 +1258,719 @@ def cmd_init(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool)
             )
         target = resolve_project_policy_path(openspec_dir)
         assert target is not None
+        return "project", target
+    return "global", resolve_global_policy_path()
+
+
+def _parse_policy_key(
+    key: str, *, allow_sections: bool = False
+) -> tuple[str, tuple[str, ...]]:
+    """Validate and classify a dotted policy key path."""
+    if not key or key != key.strip():
+        raise PolicyError(f"Invalid policy key {key!r}: key must be non-empty without surrounding whitespace.")
+
+    parts = tuple(key.split("."))
+    if any(not p for p in parts):
+        raise PolicyError(f"Invalid policy key '{key}': empty path segment.")
+
+    if parts == ("exclude_patterns",):
+        return "list_regex", parts
+
+    if parts == ("retry_escalation",):
+        if allow_sections:
+            return "section", parts
+        raise PolicyError(
+            "Key 'retry_escalation' is a section and cannot be set directly; "
+            f"use one of: {', '.join(f'retry_escalation.{k}' for k in sorted(ALLOWED_RETRY_KEYS))}."
+        )
+
+    if len(parts) == 2 and parts[0] == "retry_escalation":
+        if parts[1] in ALLOWED_RETRY_KEYS:
+            return "pos_int", parts
+        raise PolicyError(
+            f"Unknown retry_escalation field '{parts[1]}'; "
+            f"expected one of {', '.join(sorted(ALLOWED_RETRY_KEYS))}."
+        )
+
+    if parts == ("bands",):
+        if allow_sections:
+            return "section", parts
+        raise PolicyError(
+            "Key 'bands' is a section and cannot be set directly; "
+            "use 'bands.<band>.(prefer|fallback|requires_confirmation)'."
+        )
+
+    if len(parts) >= 2 and parts[0] == "bands":
+        band_name = parts[1]
+        if band_name not in BAND_ORDER:
+            raise PolicyError(
+                f"Unknown band '{band_name}'; expected one of {', '.join(BAND_ORDER)}."
+            )
+        if len(parts) == 2:
+            if allow_sections:
+                return "section", parts
+            raise PolicyError(
+                f"Key 'bands.{band_name}' is a section and cannot be set directly; "
+                f"use 'bands.{band_name}.(prefer|fallback|requires_confirmation)'."
+            )
+        if len(parts) == 3:
+            field_name = parts[2]
+            if field_name == "prefer":
+                return "list_model", parts
+            if field_name == "fallback":
+                return "fallback", parts
+            if field_name == "requires_confirmation":
+                return "bool", parts
+            raise PolicyError(
+                f"Unknown field '{field_name}' in band '{band_name}'; "
+                f"expected one of {', '.join(sorted(ALLOWED_BAND_KEYS))}."
+            )
+
+    allowed_hint = (
+        "bands.<band>.(prefer|fallback|requires_confirmation), "
+        "retry_escalation.<field>, exclude_patterns"
+    )
+    if allow_sections:
+        allowed_hint += ", bands.<band>, bands, retry_escalation"
+    raise PolicyError(f"Unknown policy key '{key}'; expected one of: {allowed_hint}.")
+
+
+def _expand_list_values(key: str, values: list[str], *, allow_empty_literal: bool) -> list[str]:
+    if allow_empty_literal and len(values) == 1 and values[0].strip() == "[]":
+        return []
+    if len(values) == 1 and "," in values[0]:
+        items = [part.strip() for part in values[0].split(",")]
     else:
-        scope = "global"
-        target = resolve_global_policy_path()
+        items = [part.strip() for part in values]
+    if not items or any(not item for item in items):
+        raise PolicyError(f"Empty list item in value for '{key}'.")
+    return items
+
+
+def _get_nested(data: dict[str, Any], parts: tuple[str, ...]) -> tuple[bool, Any]:
+    cur: Any = data
+    for part in parts:
+        if not isinstance(cur, dict) or part not in cur:
+            return False, None
+        cur = cur[part]
+    return True, cur
+
+
+def _set_nested(data: dict[str, Any], parts: tuple[str, ...], value: Any) -> None:
+    cur = data
+    for part in parts[:-1]:
+        nxt = cur.get(part)
+        if not isinstance(nxt, dict):
+            nxt = {}
+            cur[part] = nxt
+        cur = nxt
+    cur[parts[-1]] = value
+
+
+def _delete_nested_and_prune(data: dict[str, Any], parts: tuple[str, ...]) -> bool:
+    """Delete a nested key/section and prune empty parent maps. Return True if removed."""
+    trail: list[tuple[dict[str, Any], str]] = []
+    cur: Any = data
+    for part in parts[:-1]:
+        if not isinstance(cur, dict) or part not in cur:
+            return False
+        trail.append((cur, part))
+        cur = cur[part]
+    if not isinstance(cur, dict) or parts[-1] not in cur:
+        return False
+    del cur[parts[-1]]
+    for parent, parent_key in reversed(trail):
+        child = parent.get(parent_key)
+        if isinstance(child, dict) and not child:
+            del parent[parent_key]
+    return True
+
+
+def _seed_lower_list_value(
+    scope: str,
+    parts: tuple[str, ...],
+    openspec_dir: Path | None,
+) -> list[str]:
+    """Return the effective list value from layers below `scope`."""
+    base = copy.deepcopy(DEFAULT_POLICY)
+    if scope == "project":
+        global_path = resolve_global_policy_path()
+        if global_path.is_file():
+            global_layer, global_errors = _load_and_validate_file(global_path)
+            if global_errors:
+                raise PolicyError(
+                    "Invalid global policy:\n- " + "\n- ".join(global_errors)
+                )
+            if global_layer is not None:
+                base = merge_policies(base, global_layer)
+    found, val = _get_nested(base, parts)
+    if found and isinstance(val, list):
+        return list(val)
+    return []
+
+
+def _parse_mutation_value(
+    key: str,
+    kind: str,
+    parts: tuple[str, ...],
+    values: list[str],
+    *,
+    append: bool,
+    remove: bool,
+    scope: str,
+    candidate: dict[str, Any],
+    openspec_dir: Path | None,
+) -> Any:
+    if kind in ("fallback", "bool", "pos_int"):
+        if append or remove:
+            raise PolicyError(
+                f"--append/--remove can only be used with list keys "
+                f"('bands.<band>.prefer', 'exclude_patterns'), not '{key}'."
+            )
+        if len(values) != 1:
+            raise PolicyError(
+                f"Scalar key '{key}' expects exactly 1 value, got {len(values)}."
+            )
+        raw = values[0].strip()
+        if kind == "fallback":
+            if raw not in VALID_FALLBACKS:
+                raise PolicyError(
+                    f"Invalid fallback '{raw}' for '{key}'; expected one of {', '.join(VALID_FALLBACKS)}."
+                )
+            return raw
+        if kind == "bool":
+            lowered = raw.lower()
+            if lowered == "true":
+                return True
+            if lowered == "false":
+                return False
+            raise PolicyError(
+                f"Invalid boolean '{raw}' for '{key}'; expected 'true' or 'false'."
+            )
+        if kind == "pos_int":
+            if not re.fullmatch(r"[0-9]+", raw) or int(raw) < 1:
+                raise PolicyError(
+                    f"Invalid integer '{raw}' for '{key}'; expected an integer >= 1."
+                )
+            return int(raw)
+
+    # List keys: list_model (bands.<band>.prefer) or list_regex (exclude_patterns)
+    items = _expand_list_values(
+        key,
+        values,
+        allow_empty_literal=(not append and not remove),
+    )
+
+    if not append and not remove:
+        new_list = list(items)
+    else:
+        found, existing = _get_nested(candidate, parts)
+        if found and isinstance(existing, list):
+            current = list(existing)
+        else:
+            current = _seed_lower_list_value(scope, parts, openspec_dir)
+
+        if append:
+            new_list = list(current)
+            for item in items:
+                if item not in new_list:
+                    new_list.append(item)
+        else:
+            remove_set = set(items)
+            new_list = [item for item in current if item not in remove_set]
+            if kind == "list_model" and not new_list:
+                raise PolicyError(
+                    f"Cannot remove all entries from '{key}'; 'prefer' must remain a non-empty list."
+                )
+
+    return new_list
+
+
+def _validate_candidate_layer_and_merge(
+    scope: str,
+    target_path: Path,
+    candidate_layer: dict[str, Any] | None,
+    openspec_dir: Path | None,
+    *,
+    sparse: bool,
+    preset_name: str | None = None,
+) -> str | None:
+    """Render (if present), round-trip parse, validate layer, and validate merged policy."""
+    rendered_yaml: str | None = None
+    parsed_candidate: dict[str, Any] | None = None
+
+    if candidate_layer is not None:
+        rendered_yaml = render_policy_yaml(
+            candidate_layer,
+            sparse=sparse,
+            preset_name=preset_name,
+        )
+        parsed, line_map, parse_errors = parse_policy_yaml(
+            rendered_yaml, source=str(target_path)
+        )
+        if parse_errors:
+            raise PolicyError(
+                "Rendered policy parse error:\n- " + "\n- ".join(parse_errors)
+            )
+        layer_errors = validate_policy_layer(
+            parsed, source=str(target_path), line_map=line_map
+        )
+        if layer_errors:
+            raise PolicyError(
+                "Policy validation failed:\n- " + "\n- ".join(layer_errors)
+            )
+        parsed_candidate = parsed
+
+    global_path = resolve_global_policy_path()
+    project_path = resolve_project_policy_path(openspec_dir)
+
+    if scope == "global":
+        global_layer = parsed_candidate
+    elif global_path.is_file():
+        global_layer, global_errors = _load_and_validate_file(global_path)
+        if global_errors:
+            raise PolicyError(
+                "Existing global policy is invalid:\n- " + "\n- ".join(global_errors)
+            )
+    else:
+        global_layer = None
+
+    if scope == "project":
+        project_layer = parsed_candidate
+    elif project_path is not None and project_path.is_file():
+        project_layer, project_errors = _load_and_validate_file(project_path)
+        if project_errors:
+            raise PolicyError(
+                "Existing project policy is invalid:\n- " + "\n- ".join(project_errors)
+            )
+    else:
+        project_layer = None
+
+    merged = copy.deepcopy(DEFAULT_POLICY)
+    if global_layer is not None:
+        merged = merge_policies(merged, global_layer)
+    if project_layer is not None:
+        merged = merge_policies(merged, project_layer)
+
+    merged_errors = validate_merged_policy(merged, source="<merged>")
+    if merged_errors:
+        raise PolicyError(
+            "Merged policy validation failed:\n- " + "\n- ".join(merged_errors)
+        )
+
+    return rendered_yaml
+
+
+def cmd_presets(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
+    available = parse_available_models(args.available)
+    allow_orchestrator = bool(args.allow_orchestrator)
+    global_path = resolve_global_policy_path()
+    project_path = resolve_project_policy_path(openspec_dir)
+
+    presets_payload: dict[str, dict[str, Any]] = {}
+    text_blocks: list[str] = []
+
+    for preset_name in PRESET_ORDER:
+        preset_data = get_preset(preset_name)
+        synth = EffectivePolicy(
+            policy=preset_data,
+            configured=False,
+            active_sources=[],
+            global_path=global_path,
+            project_path=project_path,
+        )
+        bands_payload: dict[str, dict[str, Any]] = {}
+        for band_name in BAND_ORDER:
+            resolved = resolve_band(
+                synth,
+                band_name,
+                available=available,
+                allow_orchestrator=allow_orchestrator,
+            )
+            bands_payload[band_name] = {
+                "selected_model": resolved["selected_model"],
+                "source": resolved["source"],
+                "prefer": resolved["prefer"],
+                "fallback": resolved["fallback"],
+                "requires_confirmation": resolved["requires_confirmation"],
+                "next_band": resolved["next_band"],
+            }
+
+        retry = dict(preset_data["retry_escalation"])
+        excludes = list(preset_data["exclude_patterns"])
+        presets_payload[preset_name] = {
+            "description": PRESET_DESCRIPTIONS[preset_name],
+            "retry_escalation": retry,
+            "exclude_patterns": excludes,
+            "bands": bands_payload,
+        }
+
+        lines = [
+            f"Preset: {preset_name}",
+            f"Description: {PRESET_DESCRIPTIONS[preset_name]}",
+            (
+                "Retry escalation: "
+                f"logic_gap={retry['logic_gap_step_up_after']}, "
+                f"mechanical_miss={retry['mechanical_miss_step_up_after']}"
+            ),
+            "| Band | Selected | Source | Confirm | Fallback |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+        for band_name in BAND_ORDER:
+            entry = bands_payload[band_name]
+            confirm_str = "true" if entry["requires_confirmation"] else "false"
+            lines.append(
+                f"| {band_name} | {entry['selected_model']} | {entry['source']} | "
+                f"{confirm_str} | {entry['fallback']} |"
+            )
+        text_blocks.append("\n".join(lines))
+
+    payload = {
+        "preset_order": list(PRESET_ORDER),
+        "presets": presets_payload,
+    }
+    emit_output(payload, "\n\n".join(text_blocks), as_json)
+    return 0
+
+
+def cmd_init(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
+    scope, target = _resolve_scope_target(bool(args.project), openspec_dir)
+    preset_name = args.preset or "balanced"
+    preset_data = get_preset(preset_name)
 
     if target.exists() and not args.force:
         raise PolicyError(
             f"Policy file already exists at {target}. Pass --force to overwrite."
         )
 
-    content = render_default_yaml()
+    content = render_policy_yaml(preset_data, sparse=False, preset_name=preset_name)
     parsed, line_map, parse_errors = parse_policy_yaml(content, source=str(target))
     if parse_errors:
-        raise PolicyError("Internal default template parse error:\n- " + "\n- ".join(parse_errors))
+        raise PolicyError("Internal preset template parse error:\n- " + "\n- ".join(parse_errors))
     schema_errors = validate_merged_policy(parsed, source=str(target), line_map=line_map)
     if schema_errors:
-        raise PolicyError("Internal default template validation error:\n- " + "\n- ".join(schema_errors))
+        raise PolicyError("Internal preset template validation error:\n- " + "\n- ".join(schema_errors))
+
+    if args.dry_run:
+        payload = {
+            "path": str(target),
+            "scope": scope,
+            "preset": preset_name,
+            "dry_run": True,
+            "created": False,
+            "valid": True,
+            "yaml": content,
+        }
+        text = f"[dry-run] Would initialize {scope} model policy ({preset_name}) at {target}\n\n{content.rstrip()}"
+        emit_output(payload, text, as_json)
+        return 0
 
     atomic_write_text(target, content)
 
     payload = {
         "path": str(target),
         "scope": scope,
+        "preset": preset_name,
         "created": True,
         "valid": True,
     }
-    text = f"Initialized {scope} model policy at {target}"
+    text = f"Initialized {scope} model policy ({preset_name}) at {target}"
+    emit_output(payload, text, as_json)
+    return 0
+
+
+def cmd_set(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
+    scope, target = _resolve_scope_target(bool(args.project), openspec_dir)
+    kind, parts = _parse_policy_key(args.key, allow_sections=False)
+
+    if target.is_file():
+        existing, existing_errors = _load_and_validate_file(target)
+        if existing_errors:
+            raise PolicyError(
+                "Cannot mutate malformed policy file:\n- " + "\n- ".join(existing_errors)
+            )
+        candidate = copy.deepcopy(existing) if existing is not None else {"version": SCHEMA_VERSION}
+        candidate.setdefault("version", SCHEMA_VERSION)
+    elif scope == "project":
+        candidate = {"version": SCHEMA_VERSION}
+    else:
+        candidate = copy.deepcopy(DEFAULT_POLICY)
+
+    new_value = _parse_mutation_value(
+        args.key,
+        kind,
+        parts,
+        list(args.values),
+        append=bool(args.append),
+        remove=bool(args.remove),
+        scope=scope,
+        candidate=candidate,
+        openspec_dir=openspec_dir,
+    )
+    _set_nested(candidate, parts, new_value)
+
+    sparse = scope == "project"
+    rendered_yaml = _validate_candidate_layer_and_merge(
+        scope,
+        target,
+        candidate,
+        openspec_dir,
+        sparse=sparse,
+    )
+    assert rendered_yaml is not None
+
+    dry_run = bool(args.dry_run)
+    action = "created" if not target.is_file() else "updated"
+    if not dry_run:
+        atomic_write_text(target, rendered_yaml)
+
+    payload = {
+        "path": str(target),
+        "scope": scope,
+        "key": args.key,
+        "value": new_value,
+        "action": action,
+        "dry_run": dry_run,
+        "valid": True,
+        "yaml": rendered_yaml,
+    }
+    if dry_run:
+        text = f"[dry-run] Would set {args.key} in {scope} policy at {target}\n\n{rendered_yaml.rstrip()}"
+    else:
+        text = f"Updated {args.key} in {scope} policy at {target}"
+    emit_output(payload, text, as_json)
+    return 0
+
+
+def cmd_unset(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
+    scope, target = _resolve_scope_target(bool(args.project), openspec_dir)
+    _, parts = _parse_policy_key(args.key, allow_sections=True)
+    dry_run = bool(args.dry_run)
+
+    if not target.is_file():
+        payload = {
+            "path": str(target),
+            "scope": scope,
+            "key": args.key,
+            "changed": False,
+            "deleted": False,
+            "dry_run": dry_run,
+            "action": "noop",
+            "valid": True,
+        }
+        text = f"No change: {scope} policy file does not exist at {target}"
+        emit_output(payload, text, as_json)
+        return 0
+
+    existing, existing_errors = _load_and_validate_file(target)
+    if existing_errors:
+        raise PolicyError(
+            "Cannot mutate malformed policy file:\n- " + "\n- ".join(existing_errors)
+        )
+    candidate = copy.deepcopy(existing) if existing is not None else {}
+
+    removed = _delete_nested_and_prune(candidate, parts)
+    if not removed:
+        payload = {
+            "path": str(target),
+            "scope": scope,
+            "key": args.key,
+            "changed": False,
+            "deleted": False,
+            "dry_run": dry_run,
+            "action": "noop",
+            "valid": True,
+        }
+        text = f"No change: key '{args.key}' is not set in {scope} policy at {target}"
+        emit_output(payload, text, as_json)
+        return 0
+
+    remaining_override_keys = [k for k in candidate.keys() if k != "version"]
+    if not remaining_override_keys:
+        _validate_candidate_layer_and_merge(
+            scope,
+            target,
+            None,
+            openspec_dir,
+            sparse=(scope == "project"),
+        )
+        if not dry_run:
+            target.unlink()
+        payload = {
+            "path": str(target),
+            "scope": scope,
+            "key": args.key,
+            "changed": True,
+            "deleted": True,
+            "dry_run": dry_run,
+            "action": "deleted",
+            "valid": True,
+        }
+        if dry_run:
+            text = (
+                f"[dry-run] Would unset '{args.key}' and remove empty {scope} policy file at {target}"
+            )
+        else:
+            text = f"Unset '{args.key}' and removed empty {scope} policy file at {target}"
+        emit_output(payload, text, as_json)
+        return 0
+
+    candidate.setdefault("version", SCHEMA_VERSION)
+    rendered_yaml = _validate_candidate_layer_and_merge(
+        scope,
+        target,
+        candidate,
+        openspec_dir,
+        sparse=(scope == "project"),
+    )
+    assert rendered_yaml is not None
+
+    if not dry_run:
+        atomic_write_text(target, rendered_yaml)
+
+    payload = {
+        "path": str(target),
+        "scope": scope,
+        "key": args.key,
+        "changed": True,
+        "deleted": False,
+        "dry_run": dry_run,
+        "action": "updated",
+        "valid": True,
+        "yaml": rendered_yaml,
+    }
+    if dry_run:
+        text = f"[dry-run] Would unset '{args.key}' in {scope} policy at {target}\n\n{rendered_yaml.rstrip()}"
+    else:
+        text = f"Unset '{args.key}' in {scope} policy at {target}"
+    emit_output(payload, text, as_json)
+    return 0
+
+
+def cmd_reset(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
+    scope, target = _resolve_scope_target(bool(args.project), openspec_dir)
+    dry_run = bool(args.dry_run)
+
+    if scope == "project":
+        if args.preset is not None:
+            raise PolicyError(
+                "Cannot combine --preset with 'reset --project'. "
+                "Use 'init --project --preset <name> --force' to write a full project preset, "
+                "or 'reset --project' to remove project overrides."
+            )
+        if not target.is_file():
+            payload = {
+                "path": str(target),
+                "scope": scope,
+                "changed": False,
+                "deleted": False,
+                "dry_run": dry_run,
+                "action": "noop",
+                "valid": True,
+            }
+            text = f"No change: project policy file does not exist at {target}"
+            emit_output(payload, text, as_json)
+            return 0
+
+        _validate_candidate_layer_and_merge(
+            scope,
+            target,
+            None,
+            openspec_dir,
+            sparse=True,
+        )
+        if not dry_run:
+            target.unlink()
+        payload = {
+            "path": str(target),
+            "scope": scope,
+            "changed": True,
+            "deleted": True,
+            "dry_run": dry_run,
+            "action": "deleted",
+            "valid": True,
+        }
+        if dry_run:
+            text = f"[dry-run] Would delete project policy file at {target}"
+        else:
+            text = f"Deleted project policy file at {target}"
+        emit_output(payload, text, as_json)
+        return 0
+
+    # scope == "global"
+    if args.delete and args.preset is not None:
+        raise PolicyError("Cannot combine --delete with --preset on 'reset --global'.")
+
+    if args.delete:
+        if not target.is_file():
+            payload = {
+                "path": str(target),
+                "scope": scope,
+                "changed": False,
+                "deleted": False,
+                "dry_run": dry_run,
+                "action": "noop",
+                "valid": True,
+            }
+            text = f"No change: global policy file does not exist at {target}"
+            emit_output(payload, text, as_json)
+            return 0
+
+        _validate_candidate_layer_and_merge(
+            scope,
+            target,
+            None,
+            openspec_dir,
+            sparse=False,
+        )
+        if not dry_run:
+            target.unlink()
+        payload = {
+            "path": str(target),
+            "scope": scope,
+            "changed": True,
+            "deleted": True,
+            "dry_run": dry_run,
+            "action": "deleted",
+            "valid": True,
+        }
+        if dry_run:
+            text = f"[dry-run] Would delete global policy file at {target}"
+        else:
+            text = f"Deleted global policy file at {target}"
+        emit_output(payload, text, as_json)
+        return 0
+
+    preset_name = args.preset or "balanced"
+    preset_data = get_preset(preset_name)
+    rendered_yaml = _validate_candidate_layer_and_merge(
+        scope,
+        target,
+        preset_data,
+        openspec_dir,
+        sparse=False,
+        preset_name=preset_name,
+    )
+    assert rendered_yaml is not None
+
+    if not dry_run:
+        atomic_write_text(target, rendered_yaml)
+
+    payload = {
+        "path": str(target),
+        "scope": scope,
+        "preset": preset_name,
+        "changed": True,
+        "deleted": False,
+        "dry_run": dry_run,
+        "action": "reset",
+        "valid": True,
+        "yaml": rendered_yaml,
+    }
+    if dry_run:
+        text = f"[dry-run] Would reset global policy to preset '{preset_name}' at {target}\n\n{rendered_yaml.rstrip()}"
+    else:
+        text = f"Reset global policy to preset '{preset_name}' at {target}"
     emit_output(payload, text, as_json)
     return 0
 
@@ -1254,8 +2136,25 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
+    # presets
+    p_presets = subparsers.add_parser(
+        "presets",
+        help="List built-in named presets with resolved band previews.",
+    )
+    add_common_flags(p_presets, suppress_defaults=True)
+    p_presets.add_argument(
+        "--available",
+        default=None,
+        help="Comma-separated list of live available models.",
+    )
+    p_presets.add_argument(
+        "--allow-orchestrator",
+        action="store_true",
+        help="Allow Orchestrator (*) models otherwise excluded by exclude_patterns.",
+    )
+
     # init
-    p_init = subparsers.add_parser("init", help="Write a commented default model-policy.yaml.")
+    p_init = subparsers.add_parser("init", help="Write a commented default or preset model-policy.yaml.")
     add_common_flags(p_init, suppress_defaults=True)
     scope_group = p_init.add_mutually_exclusive_group()
     scope_group.add_argument(
@@ -1270,9 +2169,125 @@ def build_parser() -> argparse.ArgumentParser:
         help="Initialize the project-level openspec/model-policy.yaml file.",
     )
     p_init.add_argument(
+        "--preset",
+        default="balanced",
+        help=f"Named preset to write ({', '.join(PRESET_ORDER)}; default: balanced).",
+    )
+    p_init.add_argument(
         "--force",
         action="store_true",
         help="Overwrite an existing policy file.",
+    )
+    p_init.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview rendered YAML without modifying disk.",
+    )
+
+    # set
+    p_set = subparsers.add_parser(
+        "set",
+        help="Set, append to, or remove from a policy field with strict pre-write validation.",
+    )
+    add_common_flags(p_set, suppress_defaults=True)
+    set_scope = p_set.add_mutually_exclusive_group(required=True)
+    set_scope.add_argument(
+        "--global",
+        dest="global_scope",
+        action="store_true",
+        help="Mutate the user-global policy file.",
+    )
+    set_scope.add_argument(
+        "--project",
+        action="store_true",
+        help="Mutate the sparse project openspec/model-policy.yaml file.",
+    )
+    set_mode = p_set.add_mutually_exclusive_group()
+    set_mode.add_argument(
+        "--append",
+        action="store_true",
+        help="Append unique value(s) to a list key instead of replacing it.",
+    )
+    set_mode.add_argument(
+        "--remove",
+        action="store_true",
+        help="Remove matching value(s) from a list key.",
+    )
+    p_set.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview rendered YAML without modifying disk.",
+    )
+    p_set.add_argument(
+        "key",
+        help="Dotted leaf key (bands.<band>.prefer|fallback|requires_confirmation, retry_escalation.<field>, exclude_patterns).",
+    )
+    p_set.add_argument(
+        "values",
+        nargs="+",
+        help="Value(s) to assign, append, or remove.",
+    )
+
+    # unset
+    p_unset = subparsers.add_parser(
+        "unset",
+        help="Remove a leaf key or section override, pruning empty parents and deleting empty files.",
+    )
+    add_common_flags(p_unset, suppress_defaults=True)
+    unset_scope = p_unset.add_mutually_exclusive_group(required=True)
+    unset_scope.add_argument(
+        "--global",
+        dest="global_scope",
+        action="store_true",
+        help="Unset key in the user-global policy file.",
+    )
+    unset_scope.add_argument(
+        "--project",
+        action="store_true",
+        help="Unset key in the project openspec/model-policy.yaml file.",
+    )
+    p_unset.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview the unset operation without modifying disk.",
+    )
+    p_unset.add_argument(
+        "key",
+        help="Dotted leaf key or section (bands.<band>, bands, retry_escalation, exclude_patterns).",
+    )
+
+    # reset
+    p_reset = subparsers.add_parser(
+        "reset",
+        help="Reset global policy to a preset (or delete it), or delete project overrides.",
+    )
+    add_common_flags(p_reset, suppress_defaults=True)
+    reset_scope = p_reset.add_mutually_exclusive_group(required=True)
+    reset_scope.add_argument(
+        "--global",
+        dest="global_scope",
+        action="store_true",
+        help="Reset or delete the user-global policy file.",
+    )
+    reset_scope.add_argument(
+        "--project",
+        action="store_true",
+        help="Delete the project openspec/model-policy.yaml override file.",
+    )
+    p_reset.add_argument(
+        "--preset",
+        default=None,
+        help=f"Preset to write when resetting global ({', '.join(PRESET_ORDER)}; default: balanced).",
+    )
+    p_reset.add_argument(
+        "--delete",
+        action="store_true",
+        help="Delete the global policy file instead of rewriting a preset.",
+    )
+    p_reset.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate and preview the reset operation without modifying disk.",
     )
 
     # validate
@@ -1343,8 +2358,16 @@ def main(argv: list[str] | None = None) -> int:
     as_json = bool(getattr(args, "as_json", False))
     try:
         openspec_dir = discover_openspec_dir(getattr(args, "openspec_dir", None))
+        if args.command == "presets":
+            return cmd_presets(args, openspec_dir, as_json)
         if args.command == "init":
             return cmd_init(args, openspec_dir, as_json)
+        if args.command == "set":
+            return cmd_set(args, openspec_dir, as_json)
+        if args.command == "unset":
+            return cmd_unset(args, openspec_dir, as_json)
+        if args.command == "reset":
+            return cmd_reset(args, openspec_dir, as_json)
         if args.command == "validate":
             return cmd_validate(args, openspec_dir, as_json)
         if args.command == "resolve":
