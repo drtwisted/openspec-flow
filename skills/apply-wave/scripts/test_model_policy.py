@@ -519,6 +519,59 @@ class ModelPolicyUnitTestCase(unittest.TestCase):
             [],
         )
 
+    def test_effective_policy_provenance_default_global_and_sparse_project(self) -> None:
+        # Unconfigured -> all 21 tracked keys attributed to "default"
+        unconfigured = model_policy.load_effective_policy(self.openspec_dir)
+        self.assertEqual(unconfigured.errors, [])
+        self.assertIsNone(unconfigured.global_layer)
+        self.assertIsNone(unconfigured.project_layer)
+        self.assertEqual(len(unconfigured.provenance), 21)
+        self.assertTrue(all(v == "default" for v in unconfigured.provenance.values()))
+
+        # Sparse global layer sets one key differing from default and one matching default
+        global_path = (self.root / "global" / "model-policy.yaml").resolve()
+        global_path.parent.mkdir(parents=True, exist_ok=True)
+        global_path.write_text(
+            "version: 1\n"
+            "retry_escalation:\n"
+            "  logic_gap_step_up_after: 1\n"
+            "bands:\n"
+            "  complex:\n"
+            '    prefer: ["Gemini Helium (High)", "Gemini Neon (Medium)"]\n'
+            "    fallback: flash\n",
+            encoding="utf-8",
+        )
+        global_only = model_policy.load_effective_policy(self.openspec_dir)
+        self.assertEqual(global_only.errors, [])
+        self.assertIsNotNone(global_only.global_layer)
+        self.assertIsNone(global_only.project_layer)
+        # Explicitly set in global even when matching default -> provenance is still "global"
+        self.assertEqual(global_only.provenance["retry_escalation.logic_gap_step_up_after"], "global")
+        self.assertEqual(global_only.provenance["retry_escalation.mechanical_miss_step_up_after"], "default")
+        self.assertEqual(global_only.provenance["bands.complex.prefer"], "global")
+        self.assertEqual(global_only.provenance["bands.complex.fallback"], "global")
+        self.assertEqual(global_only.provenance["bands.complex.requires_confirmation"], "default")
+        self.assertEqual(global_only.provenance["exclude_patterns"], "default")
+
+        # Add sparse project override on only bands.complex.prefer
+        project_path = self.openspec_dir / "model-policy.yaml"
+        project_path.write_text(
+            "version: 1\n"
+            "bands:\n"
+            "  complex:\n"
+            '    prefer: ["Gemini Neon (High)"]\n',
+            encoding="utf-8",
+        )
+        layered = model_policy.load_effective_policy(self.openspec_dir)
+        self.assertEqual(layered.errors, [])
+        self.assertIsNotNone(layered.global_layer)
+        self.assertIsNotNone(layered.project_layer)
+        self.assertEqual(layered.provenance["bands.complex.prefer"], "project")
+        self.assertEqual(layered.provenance["bands.complex.fallback"], "global")
+        self.assertEqual(layered.provenance["bands.complex.requires_confirmation"], "default")
+        self.assertEqual(layered.provenance["bands.mechanical.prefer"], "default")
+        self.assertEqual(layered.project_layer, {"version": 1, "bands": {"complex": {"prefer": ["Gemini Neon (High)"]}}})
+
 
 class ModelPolicyCliTestCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -1262,6 +1315,195 @@ class ModelPolicyCliTestCase(unittest.TestCase):
         noop_glob = json.loads(self.run_cli("reset", "--global", "--delete", "--json").stdout)
         self.assertFalse(noop_glob["changed"])
         self.assertEqual(noop_glob["action"], "noop")
+
+    def test_show_layers_text_and_json_and_legacy_compatibility(self) -> None:
+        live_csv = "Gemini Helium (High),Gemini Neon (Medium),Gemini Neon (High)"
+        self.global_policy.parent.mkdir(parents=True, exist_ok=True)
+        self.global_policy.write_text(
+            "version: 1\n"
+            "retry_escalation:\n"
+            "  mechanical_miss_step_up_after: 1\n"
+            "bands:\n"
+            "  complex:\n"
+            "    fallback: flash\n",
+            encoding="utf-8",
+        )
+        project_file = self.openspec_dir / "model-policy.yaml"
+        project_file.write_text(
+            "version: 1\n"
+            "bands:\n"
+            "  complex:\n"
+            '    prefer: ["Gemini Neon (High)"]\n',
+            encoding="utf-8",
+        )
+
+        # Legacy show (without --layers) stays strictly backward-compatible
+        legacy_json = json.loads(self.run_cli("show", "--available", live_csv, "--json").stdout)
+        self.assertNotIn("provenance", legacy_json)
+        for band_entry in legacy_json["bands"].values():
+            self.assertNotIn("field_layers", band_entry)
+        legacy_text = self.run_cli("show", "--available", live_csv).stdout
+        self.assertNotIn("Layers (prefer/fallback/confirm)", legacy_text)
+        self.assertIn("| Band | Selected | Source | Confirm | Next | Fallback |", legacy_text)
+        self.assertIn("Retry escalation: logic_gap=1, mechanical_miss=1", legacy_text)
+
+        # show --layers adds full provenance and per-band field_layers in JSON
+        layers_json = json.loads(
+            self.run_cli("show", "--layers", "--available", live_csv, "--json").stdout
+        )
+        self.assertIn("provenance", layers_json)
+        prov = layers_json["provenance"]
+        self.assertEqual(prov["exclude_patterns"], "default")
+        self.assertEqual(prov["retry_escalation.logic_gap_step_up_after"], "default")
+        self.assertEqual(prov["retry_escalation.mechanical_miss_step_up_after"], "global")
+        self.assertEqual(prov["bands.complex.prefer"], "project")
+        self.assertEqual(prov["bands.complex.fallback"], "global")
+        self.assertEqual(prov["bands.complex.requires_confirmation"], "default")
+        self.assertEqual(
+            layers_json["bands"]["complex"]["field_layers"],
+            {
+                "prefer": "project",
+                "fallback": "global",
+                "requires_confirmation": "default",
+            },
+        )
+        self.assertEqual(layers_json["bands"]["complex"]["selected_model"], "Gemini Neon (High)")
+
+        # show --layers text output renders inline layer tags and the Layers column
+        layers_text = self.run_cli("show", "--layers", "--available", live_csv).stdout
+        self.assertIn(
+            "Retry escalation: logic_gap=1 (default), mechanical_miss=1 (global)",
+            layers_text,
+        )
+        self.assertIn("Exclude patterns: ^Orchestrator\\b (default)", layers_text)
+        self.assertIn(
+            "| Band | Selected | Source | Confirm | Next | Fallback | Layers (prefer/fallback/confirm) |",
+            layers_text,
+        )
+        self.assertIn(
+            "| complex | Gemini Neon (High) | exact | false | complex_high | flash | project/global/default |",
+            layers_text,
+        )
+
+    def test_diff_unconfigured_balanced_layered_simulation_and_non_mutation(self) -> None:
+        live_csv = (
+            "Gemini Helium (Medium),Gemini Helium (High),"
+            "Gemini Neon (Medium),Gemini Neon (High),Orchestrator (Neon)"
+        )
+        project_file = self.openspec_dir / "model-policy.yaml"
+
+        # 1. Unconfigured -> 0 changes, no files created
+        unconf_json = json.loads(self.run_cli("diff", "--json").stdout)
+        self.assertFalse(unconf_json["configured"])
+        self.assertEqual(unconf_json["change_count"], 0)
+        self.assertEqual(unconf_json["changes"], [])
+        self.assertIsNone(unconf_json["simulation"]["live"])
+        self.assertEqual(
+            unconf_json["simulation"]["fallback_only"]["verifier"]["selected_model"],
+            "inherit",
+        )
+        self.assertEqual(
+            unconf_json["simulation"]["fallback_only"]["ceiling"]["requires_confirmation"],
+            True,
+        )
+        unconf_text = self.run_cli("diff").stdout
+        self.assertIn("No differences from built-in defaults.", unconf_text)
+        self.assertIn("| routine | n/a | flash | false | complex |", unconf_text)
+        self.assertFalse(self.global_policy.exists())
+        self.assertFalse(project_file.exists())
+
+        # 2. Global initialized to balanced default -> 0 diff entries, but show --layers reports global
+        self.run_cli("init", "--global", "--preset", "balanced")
+        bal_diff = json.loads(self.run_cli("diff", "--json").stdout)
+        self.assertTrue(bal_diff["configured"])
+        self.assertEqual(bal_diff["change_count"], 0)
+        self.assertEqual(bal_diff["changes"], [])
+        bal_layers = json.loads(self.run_cli("show", "--layers", "--json").stdout)
+        self.assertEqual(bal_layers["provenance"]["bands.complex.prefer"], "global")
+
+        # 3. Global economy preset + sparse project overrides (including one reverting to default)
+        self.run_cli("init", "--global", "--preset", "economy", "--force")
+        self.run_cli("set", "--project", "bands.complex.prefer", "Gemini Neon (High)")
+        self.run_cli("set", "--project", "bands.routine.fallback", "flash")
+        self.run_cli(
+            "set", "--project", "bands.complex_high.prefer", "Orchestrator (Neon)", "Gemini Neon (High)"
+        )
+
+        # Snapshot contents before running diff to guarantee read-only non-mutation
+        global_before = self.global_policy.read_text(encoding="utf-8")
+        project_before = project_file.read_text(encoding="utf-8")
+
+        diff_json = json.loads(
+            self.run_cli("diff", "--available", live_csv, "--json").stdout
+        )
+        self.assertTrue(diff_json["configured"])
+        by_key = {entry["key"]: entry for entry in diff_json["changes"]}
+
+        # Project override on bands.complex.prefer shows default, global (economy), project, effective
+        self.assertIn("bands.complex.prefer", by_key)
+        c_pref = by_key["bands.complex.prefer"]
+        self.assertEqual(c_pref["layer"], "project")
+        self.assertEqual(c_pref["default"], ["Gemini Neon (Medium)"])
+        self.assertEqual(
+            c_pref["global"],
+            ["Gemini Helium (High)", "Gemini Hydrogen (High)", "Gemini Neon (Medium)"],
+        )
+        self.assertEqual(c_pref["project"], ["Gemini Neon (High)"])
+        self.assertEqual(c_pref["effective"], ["Gemini Neon (High)"])
+
+        # Project override reverting bands.routine.fallback to default still appears because global differs
+        self.assertIn("bands.routine.fallback", by_key)
+        r_fb = by_key["bands.routine.fallback"]
+        self.assertEqual(r_fb["layer"], "project")
+        self.assertEqual(r_fb["default"], "flash")
+        self.assertEqual(r_fb["global"], "flash_lite")
+        self.assertEqual(r_fb["project"], "flash")
+        self.assertEqual(r_fb["effective"], "flash")
+
+        # Global-only economy difference has project=None
+        self.assertIn("bands.routine.prefer", by_key)
+        self.assertEqual(by_key["bands.routine.prefer"]["layer"], "global")
+        self.assertIsNone(by_key["bands.routine.prefer"]["project"])
+
+        # Simulation compares live enum vs. abstract fallback tiers across all 6 bands
+        sim = diff_json["simulation"]
+        self.assertEqual(list(sim["live"].keys()), list(model_policy.BAND_ORDER))
+        self.assertEqual(list(sim["fallback_only"].keys()), list(model_policy.BAND_ORDER))
+        self.assertEqual(sim["live"]["complex"]["selected_model"], "Gemini Neon (High)")
+        self.assertEqual(sim["live"]["complex"]["source"], "exact")
+        self.assertEqual(sim["fallback_only"]["complex"]["selected_model"], "flash")
+        self.assertEqual(sim["fallback_only"]["complex"]["source"], "fallback")
+        # Orchestrator excluded by default in simulation
+        self.assertEqual(sim["live"]["complex_high"]["selected_model"], "Gemini Neon (High)")
+
+        # --allow-orchestrator applies to live simulation in diff
+        diff_orch = json.loads(
+            self.run_cli("diff", "--available", live_csv, "--allow-orchestrator", "--json").stdout
+        )
+        self.assertEqual(
+            diff_orch["simulation"]["live"]["complex_high"]["selected_model"],
+            "Orchestrator (Neon)",
+        )
+
+        # Text output formatting check
+        diff_text = self.run_cli("diff", "--available", live_csv).stdout
+        self.assertIn("| Key | Layer | Default | Global | Project | Effective |", diff_text)
+        self.assertIn("Simulation:", diff_text)
+        self.assertIn("| Band | Live | Fallback | Confirm | Next |", diff_text)
+        self.assertIn("| complex | Gemini Neon (High) (exact) | flash | false | complex_high |", diff_text)
+
+        # Non-mutation verified
+        self.assertEqual(self.global_policy.read_text(encoding="utf-8"), global_before)
+        self.assertEqual(project_file.read_text(encoding="utf-8"), project_before)
+
+        # 4. Invalid policy fails diff fast with file:line diagnostic
+        project_file.write_text("bands:\n  complex:\n    fallback: bad_tier\n", encoding="utf-8")
+        bad_diff_text = self.run_cli("diff", expect_ok=False)
+        self.assertEqual(bad_diff_text.returncode, 1)
+        self.assertIn("model-policy.yaml:3:", bad_diff_text.stderr)
+        bad_diff_json = self.run_cli("diff", "--json", expect_ok=False)
+        self.assertEqual(bad_diff_json.returncode, 1)
+        self.assertIn("model-policy.yaml:3:", json.loads(bad_diff_json.stderr)["error"])
 
 
 if __name__ == "__main__":
