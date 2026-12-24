@@ -447,6 +447,78 @@ class ModelPolicyUnitTestCase(unittest.TestCase):
         with self.assertRaises(model_policy.PolicyError):
             model_policy.resolve_band(broken, "complex")
 
+    def test_presets_definitions_and_round_trip(self) -> None:
+        self.assertEqual(model_policy.PRESET_ORDER, ("economy", "balanced", "quality"))
+        self.assertEqual(model_policy.PRESETS["balanced"], model_policy.DEFAULT_POLICY)
+
+        # Economy shifts implementation bands down while keeping verifier floor & ceiling confirm
+        eco = model_policy.PRESETS["economy"]
+        self.assertEqual(eco["bands"]["routine"]["fallback"], "flash_lite")
+        self.assertEqual(eco["bands"]["complex"]["fallback"], "flash")
+        self.assertEqual(eco["bands"]["verifier"]["prefer"], ["Gemini Neon (High)"])
+        self.assertEqual(eco["bands"]["verifier"]["fallback"], "inherit")
+        self.assertTrue(eco["bands"]["ceiling"]["requires_confirmation"])
+        self.assertEqual(eco["retry_escalation"]["mechanical_miss_step_up_after"], 2)
+
+        # Quality shifts implementation bands up with 1-fail mechanical retry step-up
+        qual = model_policy.PRESETS["quality"]
+        self.assertEqual(qual["bands"]["mechanical"]["fallback"], "flash")
+        self.assertEqual(qual["bands"]["routine"]["fallback"], "pro")
+        self.assertEqual(qual["bands"]["complex"]["prefer"], ["Gemini Neon (High)", "Gemini Neon (Medium)"])
+        self.assertEqual(qual["bands"]["verifier"]["prefer"], ["Gemini Neon (High)"])
+        self.assertEqual(qual["bands"]["verifier"]["fallback"], "inherit")
+        self.assertTrue(qual["bands"]["ceiling"]["requires_confirmation"])
+        self.assertEqual(qual["retry_escalation"]["mechanical_miss_step_up_after"], 1)
+
+        # Every preset round-trips cleanly through render -> parse -> validate_merged_policy
+        for preset_name in model_policy.PRESET_ORDER:
+            with self.subTest(preset=preset_name):
+                preset_data = model_policy.get_preset(preset_name)
+                rendered = model_policy.render_policy_yaml(
+                    preset_data, sparse=False, preset_name=preset_name
+                )
+                parsed, line_map, parse_errors = model_policy.parse_policy_yaml(
+                    rendered, source=f"{preset_name}.yaml"
+                )
+                self.assertEqual(parse_errors, [])
+                self.assertEqual(parsed, preset_data)
+                self.assertEqual(
+                    model_policy.validate_merged_policy(
+                        parsed, source=f"{preset_name}.yaml", line_map=line_map
+                    ),
+                    [],
+                )
+
+        with self.assertRaises(model_policy.PolicyError) as ctx:
+            model_policy.get_preset("nonexistent")
+        self.assertIn("economy", str(ctx.exception))
+        self.assertIn("balanced", str(ctx.exception))
+        self.assertIn("quality", str(ctx.exception))
+
+    def test_render_policy_yaml_sparse_and_escaping(self) -> None:
+        sparse_data = {
+            "version": 1,
+            "exclude_patterns": [],
+            "bands": {
+                "complex": {
+                    "prefer": ['Gemini "Quoted" \\Model'],
+                }
+            },
+        }
+        rendered = model_policy.render_policy_yaml(sparse_data, sparse=True)
+        self.assertIn("exclude_patterns: []", rendered)
+        self.assertNotIn("mechanical:", rendered)
+        self.assertNotIn("retry_escalation:", rendered)
+        parsed, line_map, parse_errors = model_policy.parse_policy_yaml(
+            rendered, source="sparse.yaml"
+        )
+        self.assertEqual(parse_errors, [])
+        self.assertEqual(parsed, sparse_data)
+        self.assertEqual(
+            model_policy.validate_policy_layer(parsed, source="sparse.yaml", line_map=line_map),
+            [],
+        )
+
 
 class ModelPolicyCliTestCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -788,6 +860,408 @@ class ModelPolicyCliTestCase(unittest.TestCase):
         self.assertEqual(bad_show.returncode, 1)
         show_err = json.loads(bad_show.stderr)
         self.assertIn("model-policy.yaml:3:", show_err["error"])
+
+    def test_presets_cli_text_and_json_with_live_enum(self) -> None:
+        live_csv = (
+            "Gemini Helium (Medium),Gemini Helium (High),"
+            "Gemini Neon (Medium),Gemini Neon (High),Gemini Neon (XHigh)"
+        )
+        proc_json = self.run_cli("presets", "--available", live_csv, "--json")
+        payload = json.loads(proc_json.stdout)
+        self.assertEqual(payload["preset_order"], ["economy", "balanced", "quality"])
+        self.assertEqual(set(payload["presets"].keys()), {"economy", "balanced", "quality"})
+
+        eco_bands = payload["presets"]["economy"]["bands"]
+        self.assertEqual(eco_bands["routine"]["selected_model"], "Gemini Helium (Medium)")
+        self.assertEqual(eco_bands["complex"]["selected_model"], "Gemini Helium (High)")
+        self.assertEqual(eco_bands["verifier"]["selected_model"], "Gemini Neon (High)")
+        self.assertTrue(eco_bands["ceiling"]["requires_confirmation"])
+
+        qual_bands = payload["presets"]["quality"]["bands"]
+        self.assertEqual(qual_bands["mechanical"]["selected_model"], "Gemini Helium (High)")
+        self.assertEqual(qual_bands["routine"]["selected_model"], "Gemini Neon (Medium)")
+        self.assertEqual(qual_bands["complex"]["selected_model"], "Gemini Neon (High)")
+        self.assertEqual(
+            payload["presets"]["quality"]["retry_escalation"]["mechanical_miss_step_up_after"],
+            1,
+        )
+
+        # Without --available -> resolves to fallback tiers
+        fb_payload = json.loads(self.run_cli("presets", "--json").stdout)
+        self.assertEqual(
+            fb_payload["presets"]["economy"]["bands"]["routine"]["selected_model"],
+            "flash_lite",
+        )
+        self.assertEqual(
+            fb_payload["presets"]["balanced"]["bands"]["verifier"]["selected_model"],
+            "inherit",
+        )
+
+        proc_text = self.run_cli("presets", "--available", live_csv)
+        self.assertIn("Preset: economy", proc_text.stdout)
+        self.assertIn("Preset: balanced", proc_text.stdout)
+        self.assertIn("Preset: quality", proc_text.stdout)
+
+    def test_init_preset_and_dry_run(self) -> None:
+        # Dry-run preview validates without touching disk
+        dry_proc = self.run_cli("init", "--global", "--preset", "economy", "--dry-run", "--json")
+        dry_data = json.loads(dry_proc.stdout)
+        self.assertEqual(Path(dry_data["path"]), self.global_policy.resolve())
+        self.assertEqual(dry_data["scope"], "global")
+        self.assertEqual(dry_data["preset"], "economy")
+        self.assertTrue(dry_data["dry_run"])
+        self.assertFalse(dry_data["created"])
+        self.assertTrue(dry_data["valid"])
+        self.assertIn("Preset: economy", dry_data["yaml"])
+        self.assertFalse(self.global_policy.exists())
+
+        # Unknown preset fails cleanly without touching disk
+        bad_preset = self.run_cli(
+            "init", "--global", "--preset", "nonexistent", expect_ok=False
+        )
+        self.assertIn("economy", bad_preset.stderr)
+        self.assertIn("balanced", bad_preset.stderr)
+        self.assertIn("quality", bad_preset.stderr)
+        self.assertFalse(self.global_policy.exists())
+
+        # Real write with quality preset
+        real_proc = self.run_cli("init", "--global", "--preset", "quality", "--json")
+        real_data = json.loads(real_proc.stdout)
+        self.assertEqual(real_data["preset"], "quality")
+        self.assertTrue(real_data["created"])
+        self.assertTrue(self.global_policy.is_file())
+        self.run_cli("validate", "--all", "--strict")
+        show_data = json.loads(self.run_cli("show", "--json").stdout)
+        self.assertEqual(show_data["retry_escalation"]["mechanical_miss_step_up_after"], 1)
+        self.assertEqual(show_data["bands"]["mechanical"]["fallback"], "flash")
+
+    def test_set_scalar_list_and_sparse_project_creation(self) -> None:
+        project_file = self.openspec_dir / "model-policy.yaml"
+        self.assertFalse(project_file.exists())
+
+        # Dry-run set does not create file
+        dry_set = json.loads(
+            self.run_cli(
+                "set", "--project", "bands.complex.prefer", "Gemini Neon (High)", "--dry-run", "--json"
+            ).stdout
+        )
+        self.assertTrue(dry_set["dry_run"])
+        self.assertTrue(dry_set["valid"])
+        self.assertEqual(dry_set["value"], ["Gemini Neon (High)"])
+        self.assertFalse(project_file.exists())
+
+        # Sparse project creation writes only version + overridden key
+        set_proc = self.run_cli(
+            "set", "--project", "bands.complex.prefer", "Gemini Neon (High)", "--json"
+        )
+        set_data = json.loads(set_proc.stdout)
+        self.assertEqual(set_data["action"], "created")
+        self.assertEqual(set_data["scope"], "project")
+        self.assertTrue(project_file.is_file())
+
+        parsed, _, parse_errors = model_policy.parse_policy_yaml(
+            project_file.read_text(encoding="utf-8"), source=str(project_file)
+        )
+        self.assertEqual(parse_errors, [])
+        self.assertEqual(
+            parsed,
+            {
+                "version": 1,
+                "bands": {
+                    "complex": {
+                        "prefer": ["Gemini Neon (High)"],
+                    }
+                },
+            },
+        )
+        self.run_cli("validate", "--all", "--strict")
+
+        # Scalar mutations on sparse project layer
+        self.run_cli("set", "--project", "bands.complex.fallback", "inherit")
+        self.run_cli("set", "--project", "bands.complex_high.requires_confirmation", "true")
+        self.run_cli("set", "--project", "retry_escalation.logic_gap_step_up_after", "3")
+        self.run_cli("set", "--project", "exclude_patterns", "[]")
+        self.run_cli("validate", "--all", "--strict")
+
+        show_data = json.loads(self.run_cli("show", "--json").stdout)
+        self.assertEqual(show_data["bands"]["complex"]["prefer"], ["Gemini Neon (High)"])
+        self.assertEqual(show_data["bands"]["complex"]["fallback"], "inherit")
+        self.assertTrue(show_data["bands"]["complex_high"]["requires_confirmation"])
+        self.assertEqual(show_data["retry_escalation"]["logic_gap_step_up_after"], 3)
+        self.assertEqual(show_data["retry_escalation"]["mechanical_miss_step_up_after"], 2)
+        self.assertEqual(show_data["exclude_patterns"], [])
+
+        # Comma-separated & multi-arg list replace
+        self.run_cli(
+            "set", "--project", "bands.routine.prefer", "Gemini Neon (Medium),Gemini Helium (High)"
+        )
+        self.assertEqual(
+            json.loads(self.run_cli("show", "--json").stdout)["bands"]["routine"]["prefer"],
+            ["Gemini Neon (Medium)", "Gemini Helium (High)"],
+        )
+
+        # Global set when global file does not exist starts from DEFAULT_POLICY
+        self.assertFalse(self.global_policy.exists())
+        self.run_cli("set", "--global", "retry_escalation.mechanical_miss_step_up_after", "1")
+        self.assertTrue(self.global_policy.is_file())
+        g_parsed, _, g_errs = model_policy.parse_policy_yaml(
+            self.global_policy.read_text(encoding="utf-8"), source=str(self.global_policy)
+        )
+        self.assertEqual(g_errs, [])
+        self.assertEqual(set(g_parsed["bands"].keys()), set(model_policy.BAND_ORDER))
+        self.assertEqual(g_parsed["retry_escalation"]["mechanical_miss_step_up_after"], 1)
+
+    def test_set_list_append_and_remove_with_sparse_seeding(self) -> None:
+        # Global append & deduplication & remove
+        self.run_cli("init", "--global")
+        self.run_cli(
+            "set", "--global", "bands.routine.prefer", "Gemini Neon (Medium)", "--append"
+        )
+        # Appending again does not duplicate
+        self.run_cli(
+            "set", "--global", "bands.routine.prefer", "Gemini Neon (Medium)", "--append"
+        )
+        show_after_append = json.loads(self.run_cli("show", "--json").stdout)
+        self.assertEqual(
+            show_after_append["bands"]["routine"]["prefer"],
+            ["Gemini Helium (High)", "Gemini Hydrogen (High)", "Gemini Neon (Medium)"],
+        )
+
+        self.run_cli(
+            "set", "--global", "bands.routine.prefer", "Gemini Neon (Medium)", "--remove"
+        )
+        show_after_remove = json.loads(self.run_cli("show", "--json").stdout)
+        self.assertEqual(
+            show_after_remove["bands"]["routine"]["prefer"],
+            ["Gemini Helium (High)", "Gemini Hydrogen (High)"],
+        )
+
+        # Sparse project --append seeds from lower layers (global < defaults)
+        project_file = self.openspec_dir / "model-policy.yaml"
+        self.assertFalse(project_file.exists())
+        self.run_cli(
+            "set", "--project", "bands.routine.prefer", "Gemini Neon (Medium)", "--append"
+        )
+        p_parsed, _, p_errs = model_policy.parse_policy_yaml(
+            project_file.read_text(encoding="utf-8"), source=str(project_file)
+        )
+        self.assertEqual(p_errs, [])
+        self.assertEqual(
+            p_parsed,
+            {
+                "version": 1,
+                "bands": {
+                    "routine": {
+                        "prefer": [
+                            "Gemini Helium (High)",
+                            "Gemini Hydrogen (High)",
+                            "Gemini Neon (Medium)",
+                        ]
+                    }
+                },
+            },
+        )
+
+        # Removing all entries from prefer fails cleanly without modifying disk
+        before_text = project_file.read_text(encoding="utf-8")
+        err_empty = self.run_cli(
+            "set",
+            "--project",
+            "bands.routine.prefer",
+            "Gemini Helium (High)",
+            "Gemini Hydrogen (High)",
+            "Gemini Neon (Medium)",
+            "--remove",
+            expect_ok=False,
+        )
+        self.assertIn("non-empty", err_empty.stderr)
+        self.assertEqual(project_file.read_text(encoding="utf-8"), before_text)
+
+        # Removing last entry from exclude_patterns is allowed (empty list [])
+        self.run_cli(
+            "set", "--project", "exclude_patterns", r"^Orchestrator\b", "--remove"
+        )
+        self.assertEqual(
+            json.loads(self.run_cli("show", "--json").stdout)["exclude_patterns"],
+            [],
+        )
+
+        # --append/--remove on scalar key fails cleanly
+        self.run_cli(
+            "set", "--project", "bands.complex.fallback", "pro", "--append", expect_ok=False
+        )
+
+    def test_set_rejects_verifier_floor_and_invalid_inputs_before_write(self) -> None:
+        project_file = self.openspec_dir / "model-policy.yaml"
+
+        # Verifier fallback downgrade rejected before write
+        bad_fb = self.run_cli(
+            "set", "--project", "bands.verifier.fallback", "flash", expect_ok=False
+        )
+        self.assertIn("Verifier floor violation", bad_fb.stderr)
+        self.assertFalse(project_file.exists())
+
+        # Verifier prefer downgrade rejected before write
+        bad_pref = self.run_cli(
+            "set", "--global", "bands.verifier.prefer", "Gemini Helium (High)", expect_ok=False
+        )
+        self.assertIn("Verifier floor violation", bad_pref.stderr)
+        self.assertFalse(self.global_policy.exists())
+
+        # Invalid regex, invalid bool, invalid int, invalid key
+        self.run_cli("set", "--project", "exclude_patterns", "[unclosed", expect_ok=False)
+        self.run_cli("set", "--project", "bands.complex.requires_confirmation", "yes", expect_ok=False)
+        self.run_cli("set", "--project", "retry_escalation.logic_gap_step_up_after", "0", expect_ok=False)
+        self.run_cli("set", "--project", "bands.complex.unknown_field", "x", expect_ok=False)
+        self.run_cli("set", "--project", "bands.complex", "pro", expect_ok=False)
+        self.assertFalse(project_file.exists())
+
+        # Malformed existing file cannot be silently mutated by set or unset
+        project_file.write_text("version: 1\nbands:\n\tcomplex:\n", encoding="utf-8")
+        bad_mut = self.run_cli(
+            "set", "--project", "bands.complex.fallback", "pro", expect_ok=False
+        )
+        self.assertIn("Tab", bad_mut.stderr)
+
+    def test_unset_leaf_section_pruning_auto_delete_and_noop(self) -> None:
+        project_file = self.openspec_dir / "model-policy.yaml"
+
+        # Unset on missing file -> idempotent no-op
+        noop_missing = json.loads(
+            self.run_cli("unset", "--project", "bands.complex", "--json").stdout
+        )
+        self.assertFalse(noop_missing["changed"])
+        self.assertFalse(noop_missing["deleted"])
+        self.assertEqual(noop_missing["action"], "noop")
+
+        # Populate multiple sparse overrides
+        self.run_cli("set", "--project", "bands.complex.prefer", "Gemini Neon (High)")
+        self.run_cli("set", "--project", "bands.complex.fallback", "inherit")
+        self.run_cli("set", "--project", "retry_escalation.logic_gap_step_up_after", "3")
+
+        # Unset absent key -> idempotent no-op
+        noop_absent = json.loads(
+            self.run_cli("unset", "--project", "bands.mechanical.fallback", "--json").stdout
+        )
+        self.assertFalse(noop_absent["changed"])
+        self.assertEqual(noop_absent["action"], "noop")
+
+        # Unset leaf key -> keeps sibling prefer
+        unset_leaf = json.loads(
+            self.run_cli("unset", "--project", "bands.complex.fallback", "--json").stdout
+        )
+        self.assertTrue(unset_leaf["changed"])
+        self.assertFalse(unset_leaf["deleted"])
+        self.assertEqual(unset_leaf["action"], "updated")
+        parsed, _, _ = model_policy.parse_policy_yaml(project_file.read_text(encoding="utf-8"))
+        self.assertNotIn("fallback", parsed["bands"]["complex"])
+        self.assertEqual(parsed["bands"]["complex"]["prefer"], ["Gemini Neon (High)"])
+
+        # Unset whole band -> prunes empty bands section, keeps retry_escalation
+        self.run_cli("unset", "--project", "bands.complex")
+        parsed2, _, _ = model_policy.parse_policy_yaml(project_file.read_text(encoding="utf-8"))
+        self.assertNotIn("bands", parsed2)
+        self.assertIn("retry_escalation", parsed2)
+
+        # Dry-run final unset reports deletion without unlinking
+        dry_final = json.loads(
+            self.run_cli("unset", "--project", "retry_escalation", "--dry-run", "--json").stdout
+        )
+        self.assertTrue(dry_final["changed"])
+        self.assertTrue(dry_final["deleted"])
+        self.assertTrue(dry_final["dry_run"])
+        self.assertEqual(dry_final["action"], "deleted")
+        self.assertTrue(project_file.is_file())
+
+        # Real final unset deletes empty sparse file cleanly
+        real_final = json.loads(
+            self.run_cli("unset", "--project", "retry_escalation", "--json").stdout
+        )
+        self.assertTrue(real_final["changed"])
+        self.assertTrue(real_final["deleted"])
+        self.assertFalse(real_final["dry_run"])
+        self.assertEqual(real_final["action"], "deleted")
+        self.assertFalse(project_file.exists())
+
+        show_after = json.loads(self.run_cli("show", "--json").stdout)
+        self.assertFalse(show_after["configured"])
+
+    def test_reset_project_and_global_with_preset_delete_and_dry_run(self) -> None:
+        project_file = self.openspec_dir / "model-policy.yaml"
+
+        # Reset project when absent -> no-op
+        noop_proj = json.loads(self.run_cli("reset", "--project", "--json").stdout)
+        self.assertFalse(noop_proj["changed"])
+        self.assertEqual(noop_proj["action"], "noop")
+
+        # Reset project rejects --preset
+        bad_proj_preset = self.run_cli(
+            "reset", "--project", "--preset", "economy", expect_ok=False
+        )
+        self.assertIn("init --project --preset", bad_proj_preset.stderr)
+
+        # Create sparse project file, preview reset with --dry-run, then delete
+        self.run_cli("set", "--project", "bands.complex.prefer", "Gemini Neon (High)")
+        self.assertTrue(project_file.is_file())
+        dry_proj = json.loads(
+            self.run_cli("reset", "--project", "--dry-run", "--json").stdout
+        )
+        self.assertTrue(dry_proj["deleted"])
+        self.assertTrue(dry_proj["dry_run"])
+        self.assertTrue(project_file.is_file())
+
+        real_proj = json.loads(self.run_cli("reset", "--project", "--json").stdout)
+        self.assertTrue(real_proj["changed"])
+        self.assertTrue(real_proj["deleted"])
+        self.assertEqual(real_proj["action"], "deleted")
+        self.assertFalse(project_file.exists())
+
+        # Reset global --dry-run previews quality preset without writing
+        dry_glob = json.loads(
+            self.run_cli("reset", "--global", "--preset", "quality", "--dry-run", "--json").stdout
+        )
+        self.assertEqual(dry_glob["preset"], "quality")
+        self.assertTrue(dry_glob["dry_run"])
+        self.assertFalse(self.global_policy.exists())
+
+        # Reset global --preset quality writes quality preset
+        real_glob = json.loads(
+            self.run_cli("reset", "--global", "--preset", "quality", "--json").stdout
+        )
+        self.assertEqual(real_glob["preset"], "quality")
+        self.assertEqual(real_glob["action"], "reset")
+        self.assertTrue(self.global_policy.is_file())
+        self.assertEqual(
+            json.loads(self.run_cli("show", "--json").stdout)["retry_escalation"][
+                "mechanical_miss_step_up_after"
+            ],
+            1,
+        )
+
+        # Reset global default (no --preset) resets back to balanced
+        bal_glob = json.loads(self.run_cli("reset", "--global", "--json").stdout)
+        self.assertEqual(bal_glob["preset"], "balanced")
+        self.assertEqual(
+            json.loads(self.run_cli("show", "--json").stdout)["retry_escalation"][
+                "mechanical_miss_step_up_after"
+            ],
+            2,
+        )
+
+        # Reset global rejects --delete + --preset
+        self.run_cli(
+            "reset", "--global", "--delete", "--preset", "economy", expect_ok=False
+        )
+
+        # Reset global --delete removes global file cleanly; repeat is no-op
+        del_glob = json.loads(self.run_cli("reset", "--global", "--delete", "--json").stdout)
+        self.assertTrue(del_glob["changed"])
+        self.assertTrue(del_glob["deleted"])
+        self.assertFalse(self.global_policy.exists())
+
+        noop_glob = json.loads(self.run_cli("reset", "--global", "--delete", "--json").stdout)
+        self.assertFalse(noop_glob["changed"])
+        self.assertEqual(noop_glob["action"], "noop")
 
 
 if __name__ == "__main__":
