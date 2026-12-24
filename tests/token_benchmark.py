@@ -344,6 +344,93 @@ _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
 )
 
 
+_CONFIGURE_MODELS_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (
+    (
+        "policy_cli_and_hard_stop",
+        (
+            ("model_policy.py / $POLICY_CLI reference", re.compile(r"(?:model_policy\.py|\$POLICY_CLI)")),
+            ("presets subcommand", re.compile(r"\bpresets\b")),
+            ("init subcommand", re.compile(r"\binit\b")),
+            ("set subcommand", re.compile(r"`set\b|\bset\s+--")),
+            ("unset subcommand", re.compile(r"\bunset\b")),
+            ("reset subcommand", re.compile(r"\breset\b")),
+            ("show subcommand", re.compile(r"`show\b|\bshow\s+--layers")),
+            ("diff subcommand", re.compile(r"\bdiff\b")),
+            ("validate subcommand", re.compile(r"\bvalidate\b")),
+            ("HARD STOP trigger", re.compile(r"HARD STOP", re.IGNORECASE)),
+            ("invalid YAML diagnostic", re.compile(r"malformed\s+YAML|invalid\s+active\s+YAML", re.IGNORECASE)),
+        ),
+    ),
+    (
+        "dry_run_preview_and_interactive_prompting",
+        (
+            ("mandatory --dry-run preview rule", re.compile(r"--dry-run")),
+            (
+                "native interactive question tool preference",
+                re.compile(r"ask_question[^\n]*AskUserQuestion[^\n]*question[^\n]*request_user_input"),
+            ),
+            ("plain-text fallback", re.compile(r"plain-text\s+fallback", re.IGNORECASE)),
+            ("post-confirmation non-echo rule", _NO_REPRINT_RE),
+        ),
+    ),
+    (
+        "verifier_floor_and_ceiling_guardrails",
+        (
+            (
+                "verifier flagship floor prohibition on flash/flash_lite",
+                re.compile(r"never\s+downgrade[^\n]*verifier[^\n]*flash[^\n]*flash_lite", re.IGNORECASE),
+            ),
+            (
+                "verifier prohibition on Helium/Hydrogen",
+                re.compile(r"verifier[^\n]*Helium[^\n]*Hydrogen", re.IGNORECASE),
+            ),
+            (
+                "ceiling requires_confirmation cost gate",
+                re.compile(r"ceiling[^\n]*requires_confirmation:\s*true", re.IGNORECASE),
+            ),
+        ),
+    ),
+    (
+        "sparse_project_overrides_and_reset",
+        (
+            (
+                "user-global policy path",
+                re.compile(r"~/\.config/openspec-flow/model-policy\.yaml"),
+            ),
+            (
+                "sparse project override path",
+                re.compile(r"openspec/model-policy\.yaml"),
+            ),
+            (
+                "unset clean removal guidance",
+                re.compile(r"\bunset\b[^\n]*--project", re.IGNORECASE),
+            ),
+            (
+                "reset clean removal guidance",
+                re.compile(r"\breset\b[^\n]*--project", re.IGNORECASE),
+            ),
+        ),
+    ),
+    (
+        "multi_harness_fallback_and_git_discipline",
+        (
+            (
+                "abstract-tier fallback tiers",
+                re.compile(r"flash_lite[^\n]*flash[^\n]*pro[^\n]*inherit", re.IGNORECASE),
+            ),
+            (
+                "leave project policy uncommitted by default",
+                re.compile(r"uncommitted\s+by\s+default", re.IGNORECASE),
+            ),
+            (
+                "no auto-commit git discipline",
+                re.compile(r"Never\s+run\s+`?git\s+add`?\s+or\s+`?git\s+commit`?", re.IGNORECASE),
+            ),
+        ),
+    ),
+)
+
+
 def estimate_tokens(text: str) -> int:
     """Estimate token count deterministically using calibrated stdlib regex chunking."""
     if not text:
@@ -830,10 +917,11 @@ def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> 
 
 
 def evaluate_effectiveness_invariants(skill_texts: dict[str, str]) -> dict[str, Any]:
-    """Verify mandatory workflow safety and clarity anchors across apply-wave and plan-waves."""
+    """Verify mandatory workflow safety and clarity anchors across apply-wave, plan-waves, and configure-models."""
     anchor_suites = {
         "apply-wave": _APPLY_WAVE_ANCHORS,
         "plan-waves": _PLAN_WAVES_ANCHORS,
+        "configure-models": _CONFIGURE_MODELS_ANCHORS,
     }
 
     skills_out: dict[str, Any] = {}

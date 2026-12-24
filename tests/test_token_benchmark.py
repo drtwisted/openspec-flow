@@ -95,7 +95,7 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 21 mandatory structural anchors verified.",
+            "PASS: All 26 mandatory structural anchors verified.",
             "PASS/FAIL asymmetry ratio:",
         ):
             self.assertIn(expected, p_md.stdout)
@@ -111,6 +111,7 @@ class FourSurfacesTestCase(unittest.TestCase):
         paths = [f["path"] for f in s1["files"]]
         self.assertIn("skills/apply-wave/SKILL.md", paths)
         self.assertIn("skills/plan-waves/SKILL.md", paths)
+        self.assertIn("skills/configure-models/SKILL.md", paths)
         self.assertGreater(s1["total_bytes"], 0)
         self.assertGreater(s1["total_est_tokens"], 0)
         self.assertGreaterEqual(s1["cross_skill_overlap_ratio"], 0.0)
@@ -360,6 +361,22 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             ("skills/plan-waves/SKILL.md", r"plain-text\s+fallback", "picker only", "plan-waves:interactive_gate_prompting"),
             ("skills/plan-waves/SKILL.md", r"Terminal actions only", "Free-form options", "plan-waves:interactive_gate_prompting"),
             ("skills/plan-waves/SKILL.md", r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*<next-change>", "Approve commit only", "plan-waves:conditional_commit_plan_chaining"),
+            ("skills/configure-models/SKILL.md", r"(?:model_policy\.py|\$POLICY_CLI)", "policy_tool", "configure-models:policy_cli_and_hard_stop"),
+            ("skills/configure-models/SKILL.md", r"HARD STOP", "NOTE", "configure-models:policy_cli_and_hard_stop"),
+            ("skills/configure-models/SKILL.md", r"\bpresets\b", "profiles", "configure-models:policy_cli_and_hard_stop"),
+            ("skills/configure-models/SKILL.md", r"--dry-run", "--apply", "configure-models:dry_run_preview_and_interactive_prompting"),
+            ("skills/configure-models/SKILL.md", r"ask_question[^\n]*request_user_input", "free-text prompt", "configure-models:dry_run_preview_and_interactive_prompting"),
+            ("skills/configure-models/SKILL.md", r"plain-text\s+fallback", "picker only", "configure-models:dry_run_preview_and_interactive_prompting"),
+            ("skills/configure-models/SKILL.md", tb._NO_REPRINT_RE.pattern, "always echo", "configure-models:dry_run_preview_and_interactive_prompting"),
+            ("skills/configure-models/SKILL.md", r"verifier[^\n]*Helium[^\n]*Hydrogen", "verifier uses any model", "configure-models:verifier_floor_and_ceiling_guardrails"),
+            ("skills/configure-models/SKILL.md", r"ceiling[^\n]*requires_confirmation:\s*true", "ceiling auto", "configure-models:verifier_floor_and_ceiling_guardrails"),
+            ("skills/configure-models/SKILL.md", r"~/\.config/openspec-flow/model-policy\.yaml", "~/.policy.yaml", "configure-models:sparse_project_overrides_and_reset"),
+            ("skills/configure-models/SKILL.md", r"openspec/model-policy\.yaml", "policy.yaml", "configure-models:sparse_project_overrides_and_reset"),
+            ("skills/configure-models/SKILL.md", r"\bunset\b[^\n]*--project", "drop --local", "configure-models:sparse_project_overrides_and_reset"),
+            ("skills/configure-models/SKILL.md", r"\breset\b[^\n]*--project", "clear --local", "configure-models:sparse_project_overrides_and_reset"),
+            ("skills/configure-models/SKILL.md", r"flash_lite[^\n]*flash[^\n]*pro[^\n]*inherit", "fallback_tier", "configure-models:multi_harness_fallback_and_git_discipline"),
+            ("skills/configure-models/SKILL.md", r"uncommitted\s+by\s+default", "auto-committed", "configure-models:multi_harness_fallback_and_git_discipline"),
+            ("skills/configure-models/SKILL.md", r"Never\s+run\s+`?git\s+add`?\s+or\s+`?git\s+commit`?", "Run git commit directly", "configure-models:multi_harness_fallback_and_git_discipline"),
         ]
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -401,11 +418,28 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         report = tb.run_benchmark(REPO_ROOT)
         inv = report["effectiveness_invariants"]
         self.assertTrue(inv["all_passed"], msg=inv["missing_anchors"])
-        self.assertEqual(inv["total_checks"], 21)
+        self.assertEqual(inv["total_checks"], 26)
         for skill_name in ("apply-wave", "plan-waves"):
             checks = {c["name"]: c for c in inv["skills"][skill_name]["checks"]}
             self.assertTrue(checks[f"{skill_name}:interactive_gate_prompting"]["passed"])
             self.assertTrue(checks[f"{skill_name}:conditional_commit_plan_chaining"]["passed"])
+
+    def test_configure_models_anchors_pass(self) -> None:
+        report = tb.run_benchmark(REPO_ROOT)
+        inv = report["effectiveness_invariants"]
+        self.assertIn("configure-models", inv["skills"])
+        skill_inv = inv["skills"]["configure-models"]
+        self.assertTrue(skill_inv["passed"], msg=inv["missing_anchors"])
+        checks = {c["name"]: c for c in skill_inv["checks"]}
+        self.assertEqual(len(checks), 5)
+        for anchor_name in (
+            "policy_cli_and_hard_stop",
+            "dry_run_preview_and_interactive_prompting",
+            "verifier_floor_and_ceiling_guardrails",
+            "sparse_project_overrides_and_reset",
+            "multi_harness_fallback_and_git_discipline",
+        ):
+            self.assertTrue(checks[f"configure-models:{anchor_name}"]["passed"])
 
 
 class TranscriptIngestionTestCase(unittest.TestCase):

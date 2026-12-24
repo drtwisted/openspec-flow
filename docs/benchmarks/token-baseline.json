@@ -3,7 +3,7 @@
     "all_passed": true,
     "failed_checks": 0,
     "missing_anchors": [],
-    "passed_checks": 21,
+    "passed_checks": 26,
     "skills": {
       "apply-wave": {
         "checks": [
@@ -70,6 +70,36 @@
         ],
         "passed": true
       },
+      "configure-models": {
+        "checks": [
+          {
+            "missing_patterns": [],
+            "name": "configure-models:policy_cli_and_hard_stop",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "configure-models:dry_run_preview_and_interactive_prompting",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "configure-models:verifier_floor_and_ceiling_guardrails",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "configure-models:sparse_project_overrides_and_reset",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "configure-models:multi_harness_fallback_and_git_discipline",
+            "passed": true
+          }
+        ],
+        "passed": true
+      },
       "plan-waves": {
         "checks": [
           {
@@ -121,19 +151,19 @@
         "passed": true
       }
     },
-    "total_checks": 21
+    "total_checks": 26
   },
   "schema_version": "1.0",
   "surface_1_skills": {
-    "cross_skill_overlap_ratio": 0.065798,
+    "cross_skill_overlap_ratio": 0.065673,
     "cross_skill_shared_shingles": 414,
-    "cross_skill_union_shingles": 6292,
+    "cross_skill_union_shingles": 6304,
     "files": [
       {
-        "bytes": 28560,
-        "chars": 28466,
-        "est_tokens": 9516,
-        "intra_file_duplication_ratio": 0.055584,
+        "bytes": 28637,
+        "chars": 28543,
+        "est_tokens": 9539,
+        "intra_file_duplication_ratio": 0.055413,
         "kind": "skill",
         "lines": 203,
         "path": "skills/apply-wave/SKILL.md",
@@ -155,12 +185,12 @@
             "words": 223
           },
           {
-            "bytes": 3014,
-            "chars": 3014,
-            "est_tokens": 1041,
+            "bytes": 3091,
+            "chars": 3091,
+            "est_tokens": 1064,
             "heading": "Model Tier Policy",
             "lines": 20,
-            "words": 374
+            "words": 384
           },
           {
             "bytes": 1298,
@@ -244,9 +274,80 @@
           }
         ],
         "skill": "apply-wave",
-        "total_shingles": 3886,
-        "unique_shingles": 3767,
-        "words": 3531
+        "total_shingles": 3898,
+        "unique_shingles": 3779,
+        "words": 3541
+      },
+      {
+        "bytes": 9514,
+        "chars": 9506,
+        "est_tokens": 3119,
+        "intra_file_duplication_ratio": 0.022003,
+        "kind": "skill",
+        "lines": 93,
+        "path": "skills/configure-models/SKILL.md",
+        "sections": [
+          {
+            "bytes": 308,
+            "chars": 308,
+            "est_tokens": 95,
+            "heading": "(preamble)",
+            "lines": 11,
+            "words": 30
+          },
+          {
+            "bytes": 1329,
+            "chars": 1329,
+            "est_tokens": 419,
+            "heading": "Overview & CLI Discovery",
+            "lines": 13,
+            "words": 158
+          },
+          {
+            "bytes": 921,
+            "chars": 921,
+            "est_tokens": 288,
+            "heading": "Multi-Harness Guidance",
+            "lines": 7,
+            "words": 110
+          },
+          {
+            "bytes": 1472,
+            "chars": 1468,
+            "est_tokens": 462,
+            "heading": "Interactive Prompting & Guardrails",
+            "lines": 9,
+            "words": 188
+          },
+          {
+            "bytes": 3555,
+            "chars": 3553,
+            "est_tokens": 1170,
+            "heading": "Workflow",
+            "lines": 32,
+            "words": 462
+          },
+          {
+            "bytes": 1204,
+            "chars": 1204,
+            "est_tokens": 446,
+            "heading": "Quick Command Reference",
+            "lines": 14,
+            "words": 171
+          },
+          {
+            "bytes": 725,
+            "chars": 723,
+            "est_tokens": 239,
+            "heading": "Red Flags \u2014 STOP Immediately",
+            "lines": 7,
+            "words": 85
+          }
+        ],
+        "skill": "configure-models",
+        "total_shingles": 1318,
+        "unique_shingles": 1303,
+        "words": 1204
       },
       {
         "bytes": 23405,
@@ -368,10 +469,10 @@
         "words": 2775
       }
     ],
-    "total_bytes": 51965,
-    "total_chars": 51798,
-    "total_est_tokens": 17628,
-    "total_lines": 444
+    "total_bytes": 61556,
+    "total_chars": 61381,
+    "total_est_tokens": 20770,
+    "total_lines": 537
   },
   "surface_2_cli": {
     "static_lifecycle_command_refs": 32,
@@ -383,6 +484,13 @@
           "openspec_status": 1,
           "openspec_validate": 8,
           "total": 16
+        },
+        "configure-models": {
+          "decisions_validate": 0,
+          "openspec_list": 0,
+          "openspec_status": 0,
+          "openspec_validate": 0,
+          "total": 0
         },
         "plan-waves": {
           "decisions_validate": 2,
