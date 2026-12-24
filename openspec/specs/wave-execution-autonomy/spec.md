@@ -165,11 +165,11 @@ At Commit Plan approval gates in `plan-waves` (Tier 1/2) and non-simple `apply-w
 - **THEN** the native picker omits the chaining option and presents `(Recommended) Approve and commit locally` followed by `Leave changes uncommitted for now`
 
 ### Requirement: First-Run Model-Policy Onboarding, Live-Enum Resolution, and Smart Escalation
-`apply-wave` SHALL resolve subagent models via `model_policy.py` against the live `invoke_subagent` `Model` enum (or `/swarm` models) with automatic abstract-tier fallback, run a one-time interactive onboarding preview when no policy YAML exists yet, fail fast on invalid policy files without redundant Step 2 validation churn, enforce the strict Step 2 verifier floor, and step up one band immediately after the first failed Step 2 attempt on logic, spec, or design gaps.
+`apply-wave` SHALL resolve subagent models via `model_policy.py` against live enums with abstract-tier fallback, run one-time onboarding when unconfigured (cross-linking `configure-models`), fail fast on invalid YAML without redundant Step 2 validation, enforce the strict Step 2 verifier floor, and step up one band after 1 failed Step 2 attempt on logic/spec/design gaps.
 
 #### Scenario: First implementation launch with no policy YAML previews routing flow and confirms save scope
 - **WHEN** `apply-wave` runs `model_policy.py show --available "<live-csv>" --json` and `configured` is `false`
-- **THEN** the workflow renders the resolved 6-band routing preview, cost ceiling, and editable file paths in the message body and invokes the native picker (plain-text fallback; built-in `Other` hint) with `(Recommended) Save user-global policy (~/.config/openspec-flow/model-policy.yaml) and continue`, `Save project policy (openspec/model-policy.yaml) and continue`, and `Use built-in defaults for this run without saving`, initializes the chosen file (if any), records an `attended` decision, and proceeds without reprinting the table
+- **THEN** the workflow renders the resolved 6-band routing preview, cost ceiling, editable file paths, and a concise pointer to `configure-models` for preset selection or fine-tuning in the message body, invokes the native picker (plain-text fallback; built-in `Other` hint) with `(Recommended) Save user-global policy (~/.config/openspec-flow/model-policy.yaml) and continue`, `Save project policy (openspec/model-policy.yaml) and continue`, and `Use built-in defaults for this run without saving`, initializes the chosen file (if any), records an `attended` decision, and proceeds without reprinting the table
 
 #### Scenario: Subsequent launches resolve silently with live-enum matching and abstract-tier fallback
 - **WHEN** an active valid policy YAML already exists on disk
