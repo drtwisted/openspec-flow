@@ -1,7 +1,7 @@
 {
   "name": "openspec-flow",
   "version": "0.2.0",
-  "description": "Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skills.",
+  "description": "Autonomous OpenSpec epic/wave planning, decision-tracked phase execution, and configurable model routing skills.",
   "author": {
     "name": "OpenSpec Flow Maintainers"
   },
@@ -12,6 +12,7 @@
     "openspec",
     "agent-skills",
     "wave-planning",
-    "decision-tracking"
+    "decision-tracking",
+    "model-routing"
   ]
 }
