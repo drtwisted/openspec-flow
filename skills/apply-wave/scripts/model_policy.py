@@ -227,6 +227,9 @@ class EffectivePolicy:
     project_path: Path | None
     errors: list[str] = field(default_factory=list)
     checked_paths: list[Path] = field(default_factory=list)
+    provenance: dict[str, str] = field(default_factory=dict)
+    global_layer: dict[str, Any] | None = None
+    project_layer: dict[str, Any] | None = None
 
 
 @dataclass
@@ -1083,6 +1086,20 @@ def _load_and_validate_file(path: Path) -> tuple[dict[str, Any] | None, list[str
     return data, []
 
 
+def _iter_tracked_keys() -> tuple[str, ...]:
+    """Return canonical ordered dotted policy keys tracked for provenance and diff."""
+    keys: list[str] = [
+        "exclude_patterns",
+        "retry_escalation.logic_gap_step_up_after",
+        "retry_escalation.mechanical_miss_step_up_after",
+    ]
+    for band_name in BAND_ORDER:
+        keys.append(f"bands.{band_name}.prefer")
+        keys.append(f"bands.{band_name}.fallback")
+        keys.append(f"bands.{band_name}.requires_confirmation")
+    return tuple(keys)
+
+
 def load_effective_policy(openspec_dir: Path | None = None) -> EffectivePolicy:
     """Discover, validate, and merge built-in defaults < global < project policies."""
     global_path = resolve_global_policy_path()
@@ -1092,9 +1109,13 @@ def load_effective_policy(openspec_dir: Path | None = None) -> EffectivePolicy:
     if project_path is not None:
         candidates.append(project_path)
 
+    tracked_keys = _iter_tracked_keys()
     active_sources: list[Path] = [p for p in candidates if p.is_file()]
     merged = copy.deepcopy(DEFAULT_POLICY)
     errors: list[str] = []
+    provenance: dict[str, str] = {key: "default" for key in tracked_keys}
+    global_layer: dict[str, Any] | None = None
+    project_layer: dict[str, Any] | None = None
 
     for path in active_sources:
         layer_data, layer_errors = _load_and_validate_file(path)
@@ -1102,6 +1123,18 @@ def load_effective_policy(openspec_dir: Path | None = None) -> EffectivePolicy:
             errors.extend(layer_errors)
         elif layer_data is not None:
             merged = merge_policies(merged, layer_data)
+            if path == global_path:
+                global_layer = copy.deepcopy(layer_data)
+                for key in tracked_keys:
+                    found, _ = _get_nested(layer_data, tuple(key.split(".")))
+                    if found:
+                        provenance[key] = "global"
+            if project_path is not None and path == project_path:
+                project_layer = copy.deepcopy(layer_data)
+                for key in tracked_keys:
+                    found, _ = _get_nested(layer_data, tuple(key.split(".")))
+                    if found:
+                        provenance[key] = "project"
 
     if not errors:
         errors.extend(validate_merged_policy(merged, source="<merged>"))
@@ -1114,6 +1147,9 @@ def load_effective_policy(openspec_dir: Path | None = None) -> EffectivePolicy:
         project_path=project_path,
         errors=errors,
         checked_paths=list(active_sources),
+        provenance=provenance,
+        global_layer=global_layer,
+        project_layer=project_layer,
     )
 
 
@@ -2037,6 +2073,22 @@ def cmd_resolve(args: argparse.Namespace, openspec_dir: Path | None, as_json: bo
     return 0
 
 
+def _format_diff_value(value: Any) -> str:
+    """Format a policy value compactly for diff table output."""
+    if value is None:
+        return "-"
+    return json.dumps(value)
+
+
+def _summarize_simulation_band(resolved: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "selected_model": resolved["selected_model"],
+        "source": resolved["source"],
+        "requires_confirmation": resolved["requires_confirmation"],
+        "next_band": resolved["next_band"],
+    }
+
+
 def cmd_show(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
     effective = load_effective_policy(openspec_dir)
     if effective.errors:
@@ -2046,6 +2098,8 @@ def cmd_show(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool)
 
     available = parse_available_models(args.available)
     allow_orchestrator = bool(args.allow_orchestrator)
+    show_layers = bool(args.layers)
+    provenance = dict(effective.provenance)
 
     bands_payload: dict[str, dict[str, Any]] = {}
     for band_name in BAND_ORDER:
@@ -2055,7 +2109,7 @@ def cmd_show(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool)
             available=available,
             allow_orchestrator=allow_orchestrator,
         )
-        bands_payload[band_name] = {
+        entry: dict[str, Any] = {
             "selected_model": resolved["selected_model"],
             "source": resolved["source"],
             "prefer": resolved["prefer"],
@@ -2063,13 +2117,22 @@ def cmd_show(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool)
             "requires_confirmation": resolved["requires_confirmation"],
             "next_band": resolved["next_band"],
         }
+        if show_layers:
+            entry["field_layers"] = {
+                "prefer": provenance.get(f"bands.{band_name}.prefer", "default"),
+                "fallback": provenance.get(f"bands.{band_name}.fallback", "default"),
+                "requires_confirmation": provenance.get(
+                    f"bands.{band_name}.requires_confirmation", "default"
+                ),
+            }
+        bands_payload[band_name] = entry
 
     sources = [str(p) for p in effective.active_sources]
     project_path_str = str(effective.project_path) if effective.project_path is not None else None
     exclude_patterns = list(effective.policy["exclude_patterns"])
     retry_escalation = dict(effective.policy["retry_escalation"])
 
-    payload = {
+    payload: dict[str, Any] = {
         "configured": effective.configured,
         "sources": sources,
         "global_path": str(effective.global_path),
@@ -2078,32 +2141,202 @@ def cmd_show(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool)
         "retry_escalation": retry_escalation,
         "bands": bands_payload,
     }
+    if show_layers:
+        payload["provenance"] = provenance
 
     status_label = "configured" if effective.configured else "unconfigured (built-in defaults preview)"
     sources_label = ", ".join(sources) if sources else "none"
     excludes_label = ", ".join(exclude_patterns) if exclude_patterns else "none"
+    if show_layers:
+        retry_line = (
+            "Retry escalation: "
+            f"logic_gap={retry_escalation['logic_gap_step_up_after']} "
+            f"({provenance.get('retry_escalation.logic_gap_step_up_after', 'default')}), "
+            f"mechanical_miss={retry_escalation['mechanical_miss_step_up_after']} "
+            f"({provenance.get('retry_escalation.mechanical_miss_step_up_after', 'default')})"
+        )
+        exclude_line = (
+            f"Exclude patterns: {excludes_label} "
+            f"({provenance.get('exclude_patterns', 'default')})"
+        )
+    else:
+        retry_line = (
+            "Retry escalation: "
+            f"logic_gap={retry_escalation['logic_gap_step_up_after']}, "
+            f"mechanical_miss={retry_escalation['mechanical_miss_step_up_after']}"
+        )
+        exclude_line = f"Exclude patterns: {excludes_label}"
+
     lines = [
         f"Status: {status_label}",
         f"Active sources: {sources_label}",
         f"Global path: {effective.global_path}",
         f"Project path: {project_path_str if project_path_str is not None else 'none'}",
-        (
-            "Retry escalation: "
-            f"logic_gap={retry_escalation['logic_gap_step_up_after']}, "
-            f"mechanical_miss={retry_escalation['mechanical_miss_step_up_after']}"
-        ),
-        f"Exclude patterns: {excludes_label}",
+        retry_line,
+        exclude_line,
         "",
-        "| Band | Selected | Source | Confirm | Next | Fallback |",
-        "| --- | --- | --- | --- | --- | --- |",
     ]
+    if show_layers:
+        lines.extend(
+            [
+                "| Band | Selected | Source | Confirm | Next | Fallback | Layers (prefer/fallback/confirm) |",
+                "| --- | --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "| Band | Selected | Source | Confirm | Next | Fallback |",
+                "| --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+
     for band_name in BAND_ORDER:
         entry = bands_payload[band_name]
         confirm_str = "true" if entry["requires_confirmation"] else "false"
         next_str = entry["next_band"] if entry["next_band"] is not None else "none"
+        if show_layers:
+            fl = entry["field_layers"]
+            layers_str = f"{fl['prefer']}/{fl['fallback']}/{fl['requires_confirmation']}"
+            lines.append(
+                f"| {band_name} | {entry['selected_model']} | {entry['source']} | "
+                f"{confirm_str} | {next_str} | {entry['fallback']} | {layers_str} |"
+            )
+        else:
+            lines.append(
+                f"| {band_name} | {entry['selected_model']} | {entry['source']} | "
+                f"{confirm_str} | {next_str} | {entry['fallback']} |"
+            )
+
+    emit_output(payload, "\n".join(lines), as_json)
+    return 0
+
+
+def cmd_diff(args: argparse.Namespace, openspec_dir: Path | None, as_json: bool) -> int:
+    effective = load_effective_policy(openspec_dir)
+    if effective.errors:
+        raise PolicyError(
+            "Invalid active policy:\n- " + "\n- ".join(effective.errors)
+        )
+
+    available = parse_available_models(args.available)
+    allow_orchestrator = bool(args.allow_orchestrator)
+
+    changes: list[dict[str, Any]] = []
+    for key in _iter_tracked_keys():
+        parts = tuple(key.split("."))
+        _, default_val = _get_nested(DEFAULT_POLICY, parts)
+        if effective.global_layer is not None:
+            has_global, global_val = _get_nested(effective.global_layer, parts)
+        else:
+            has_global, global_val = False, None
+        if effective.project_layer is not None:
+            has_project, project_val = _get_nested(effective.project_layer, parts)
+        else:
+            has_project, project_val = False, None
+        _, effective_val = _get_nested(effective.policy, parts)
+
+        if (
+            (has_global and global_val != default_val)
+            or (has_project and project_val != default_val)
+            or effective_val != default_val
+        ):
+            changes.append(
+                {
+                    "key": key,
+                    "layer": effective.provenance.get(key, "default"),
+                    "default": copy.deepcopy(default_val),
+                    "global": copy.deepcopy(global_val) if has_global else None,
+                    "project": copy.deepcopy(project_val) if has_project else None,
+                    "effective": copy.deepcopy(effective_val),
+                }
+            )
+
+    fallback_sim: dict[str, dict[str, Any]] = {}
+    live_sim: dict[str, dict[str, Any]] | None = {} if available else None
+    for band_name in BAND_ORDER:
+        fallback_sim[band_name] = _summarize_simulation_band(
+            resolve_band(
+                effective,
+                band_name,
+                available=[],
+                allow_orchestrator=allow_orchestrator,
+            )
+        )
+        if live_sim is not None:
+            live_sim[band_name] = _summarize_simulation_band(
+                resolve_band(
+                    effective,
+                    band_name,
+                    available=available,
+                    allow_orchestrator=allow_orchestrator,
+                )
+            )
+
+    sources = [str(p) for p in effective.active_sources]
+    project_path_str = str(effective.project_path) if effective.project_path is not None else None
+    payload = {
+        "configured": effective.configured,
+        "sources": sources,
+        "global_path": str(effective.global_path),
+        "project_path": project_path_str,
+        "change_count": len(changes),
+        "changes": changes,
+        "simulation": {
+            "live": live_sim,
+            "fallback_only": fallback_sim,
+        },
+    }
+
+    status_label = "configured" if effective.configured else "unconfigured (built-in defaults)"
+    sources_label = ", ".join(sources) if sources else "none"
+    lines = [
+        f"Status: {status_label}",
+        f"Active sources: {sources_label}",
+        f"Differences from built-in defaults: {len(changes)}",
+        "",
+    ]
+    if not changes:
+        lines.append("No differences from built-in defaults.")
+    else:
+        lines.extend(
+            [
+                "| Key | Layer | Default | Global | Project | Effective |",
+                "| --- | --- | --- | --- | --- | --- |",
+            ]
+        )
+        for ch in changes:
+            lines.append(
+                f"| {ch['key']} | {ch['layer']} | "
+                f"{_format_diff_value(ch['default'])} | "
+                f"{_format_diff_value(ch['global'])} | "
+                f"{_format_diff_value(ch['project'])} | "
+                f"{_format_diff_value(ch['effective'])} |"
+            )
+
+    lines.extend(
+        [
+            "",
+            "Simulation:",
+            "| Band | Live | Fallback | Confirm | Next |",
+            "| --- | --- | --- | --- | --- |",
+        ]
+    )
+    for band_name in BAND_ORDER:
+        fb = fallback_sim[band_name]
+        if live_sim is not None:
+            lv = live_sim[band_name]
+            live_str = f"{lv['selected_model']} ({lv['source']})"
+            confirm_val = lv["requires_confirmation"]
+            next_val = lv["next_band"]
+        else:
+            live_str = "n/a"
+            confirm_val = fb["requires_confirmation"]
+            next_val = fb["next_band"]
+        confirm_str = "true" if confirm_val else "false"
+        next_str = next_val if next_val is not None else "none"
         lines.append(
-            f"| {band_name} | {entry['selected_model']} | {entry['source']} | "
-            f"{confirm_str} | {next_str} | {entry['fallback']} |"
+            f"| {band_name} | {live_str} | {fb['selected_model']} | {confirm_str} | {next_str} |"
         )
 
     emit_output(payload, "\n".join(lines), as_json)
@@ -2348,6 +2581,28 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Allow Orchestrator (*) models otherwise excluded by exclude_patterns.",
     )
+    p_show.add_argument(
+        "--layers",
+        action="store_true",
+        help="Include per-field layer attribution (default, global, project).",
+    )
+
+    # diff
+    p_diff = subparsers.add_parser(
+        "diff",
+        help="Show keys differing from built-in defaults and simulate live vs. fallback resolution.",
+    )
+    add_common_flags(p_diff, suppress_defaults=True)
+    p_diff.add_argument(
+        "--available",
+        default=None,
+        help="Comma-separated list of live available models.",
+    )
+    p_diff.add_argument(
+        "--allow-orchestrator",
+        action="store_true",
+        help="Allow Orchestrator (*) models otherwise excluded by exclude_patterns.",
+    )
 
     return parser
 
@@ -2374,6 +2629,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_resolve(args, openspec_dir, as_json)
         if args.command == "show":
             return cmd_show(args, openspec_dir, as_json)
+        if args.command == "diff":
+            return cmd_diff(args, openspec_dir, as_json)
         raise PolicyError(f"Unknown command: {args.command}")
     except PolicyError as exc:
         if as_json:
