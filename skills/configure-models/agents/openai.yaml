@@ -1,0 +1,4 @@
+interface:
+  display_name: "Configure Models"
+  short_description: "Interactively set up, tune, simulate, and manage global and per-project OpenSpec model routing policies."
+  default_prompt: "Use $configure-models to inspect or tune global and project model routing."
