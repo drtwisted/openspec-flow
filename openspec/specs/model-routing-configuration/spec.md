@@ -14,7 +14,7 @@ The plugin SHALL provide a standalone `configure-models` skill (`skills/configur
 - **THEN** the skill inspects active policy layers via `model_policy.py`, presents live routing status and tuning actions via native interactive prompting (with plain-text fallback), and executes validated updates without starting wave implementation
 
 ### Requirement: Structured Zero-Dependency Policy CLI Mutations and Presets
-`skills/apply-wave/scripts/model_policy.py` SHALL remain in place using Python 3 standard library modules only, preserve full backward compatibility with `init`, `show`, `resolve`, and `validate`, and add structured commands for named presets (`economy`, `balanced`, `quality`), per-field mutations (`set`, `unset`), resets, and `--dry-run` previews that enforce strict schema and verifier-floor invariants before writing.
+`skills/apply-flow/scripts/model_policy.py` SHALL remain in place using Python 3 standard library modules only, preserve full backward compatibility with `init`, `show`, `resolve`, and `validate`, and add structured commands for named presets (`economy`, `balanced`, `quality`), per-field mutations (`set`, `unset`), resets, and `--dry-run` previews that enforce strict schema and verifier-floor invariants before writing.
 
 #### Scenario: Invalid mutation or verifier downgrade is rejected before writing disk files
 - **WHEN** a user or skill invokes a mutation or preset command that would violate schema rules or downgrade `bands.verifier` below flagship floor
@@ -41,8 +41,8 @@ The policy CLI and `configure-models` skill SHALL attribute each effective band 
 - **WHEN** `configure-models` runs in an environment where no exact Gemini `Model (Effort)` enum entries are exposed
 - **THEN** the skill explains that resolution uses each band's `fallback` tier, highlights `requires_confirmation` and `retry_escalation` tuning, and still allows pre-configuring `prefer` chains for future exact-enum sessions
 
-### Requirement: Non-Intrusive Apply-Wave Cross-Link and Project-Policy Git Discipline
-`skills/apply-wave/SKILL.md` onboarding and `README.md` SHALL cross-link `configure-models` as the dedicated customization path without replacing `apply-wave`'s lightweight first-run flow, and `configure-models` SHALL leave project `openspec/model-policy.yaml` edits uncommitted by default (preserving `apply-wave` Step 4's auto-commit denylist) unless the user explicitly approves a commit.
+### Requirement: Non-Intrusive Apply-Flow Cross-Link and Project-Policy Git Discipline
+`skills/apply-flow/SKILL.md` onboarding and `README.md` SHALL cross-link `configure-models` as the dedicated customization path without replacing `apply-flow`'s lightweight first-run flow, and `configure-models` SHALL leave project `openspec/model-policy.yaml` edits uncommitted by default (preserving `apply-flow` Step 4's auto-commit denylist) unless the user explicitly approves a commit.
 
 #### Scenario: Saving a project override does not auto-commit repository changes
 - **WHEN** `configure-models` creates or updates `openspec/model-policy.yaml`

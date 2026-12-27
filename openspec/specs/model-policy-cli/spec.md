@@ -36,7 +36,7 @@ The policy schema (`version: 1`) SHALL define six uniform capability bands (`mec
 - **THEN** `model_policy.py` reads and writes the global config at the overridden path without touching the user's real `$HOME/.config/openspec-flow/model-policy.yaml`
 
 ### Requirement: Policy CLI Init and Validate Subcommands
-`skills/apply-wave/scripts/model_policy.py` SHALL expose `init [--global | --project] [--preset <name>] [--force] [--dry-run]` and `validate [--path <file> | --all] [--strict]` with global `--openspec-dir` and `--json` flags, returning deterministic non-zero exit codes on errors.
+`skills/apply-flow/scripts/model_policy.py` SHALL expose `init [--global | --project] [--preset <name>] [--force] [--dry-run]` and `validate [--path <file> | --all] [--strict]` with global `--openspec-dir` and `--json` flags, returning deterministic non-zero exit codes on errors.
 
 #### Scenario: Init writes a commented valid YAML config and refuses accidental overwrite without --force
 - **WHEN** `model_policy.py init --global` (or `--project`) runs on an absent target file
@@ -62,7 +62,7 @@ The policy schema (`version: 1`) SHALL define six uniform capability bands (`mec
 - **THEN** resolution returns `pro` with `source: fallback`, `requires_confirmation: false`, and `next_band: complex_high`
 
 ### Requirement: Policy CLI Show and Resolve Subcommands
-`skills/apply-wave/scripts/model_policy.py` SHALL expose `show [--available <csv>] [--allow-orchestrator] [--layers]` and `resolve --band <name> [--available <csv>] [--allow-orchestrator]` supporting `--openspec-dir` and `--json`. `show` SHALL report `configured` state, active sources, target paths, resolved routing for all six bands, and optional layer provenance (`default`, `global`, `project`); `resolve` SHALL exit non-zero on unknown bands or invalid policies.
+`skills/apply-flow/scripts/model_policy.py` SHALL expose `show [--available <csv>] [--allow-orchestrator] [--layers]` and `resolve --band <name> [--available <csv>] [--allow-orchestrator]` supporting `--openspec-dir` and `--json`. `show` SHALL report `configured` state, active sources, target paths, resolved routing for all six bands, and optional layer provenance (`default`, `global`, `project`); `resolve` SHALL exit non-zero on unknown bands or invalid policies.
 
 #### Scenario: Show reports unconfigured preview before first init and active layered sources afterward
 - **WHEN** `model_policy.py show --available "<live-csv>"` runs before and after `init`
@@ -73,7 +73,7 @@ The policy schema (`version: 1`) SHALL define six uniform capability bands (`mec
 - **THEN** the response reports `project` provenance for `bands.complex.prefer`, `global` provenance for fields inherited from the global file, and `default` provenance for fields falling back to built-in defaults
 
 ### Requirement: Built-In Named Presets Catalog
-`skills/apply-wave/scripts/model_policy.py` SHALL define three built-in presets (`economy`, `balanced`, `quality`) upholding the strict `verifier` flagship floor and `ceiling` confirmation gate, exposed via `presets [--available <csv>] [--allow-orchestrator] [--json]`. `balanced` SHALL match `DEFAULT_POLICY`, `economy` SHALL shift implementation bands downward while keeping auto-dispatch, and `quality` SHALL shift them upward with 1-fail mechanical retry step-up.
+`skills/apply-flow/scripts/model_policy.py` SHALL define three built-in presets (`economy`, `balanced`, `quality`) upholding the strict `verifier` flagship floor and `ceiling` confirmation gate, exposed via `presets [--available <csv>] [--allow-orchestrator] [--json]`. `balanced` SHALL match `DEFAULT_POLICY`, `economy` SHALL shift implementation bands downward while keeping auto-dispatch, and `quality` SHALL shift them upward with 1-fail mechanical retry step-up.
 
 #### Scenario: Presets command lists all three presets with live-enum resolution preview
 - **WHEN** `model_policy.py presets --available "<live-csv>" --json` runs
@@ -84,7 +84,7 @@ The policy schema (`version: 1`) SHALL define six uniform capability bands (`mec
 - **THEN** it exits non-zero with a clear diagnostic listing valid preset names (`economy`, `balanced`, `quality`) without touching disk
 
 ### Requirement: Structured Per-Field Policy Mutation and Unset Subcommands
-`skills/apply-wave/scripts/model_policy.py` SHALL expose `set --global|--project <key> <value...> [--append | --remove] [--dry-run]` and `unset --global|--project <key> [--dry-run]` accepting dotted leaf paths (`bands.<band>.prefer|fallback|requires_confirmation`, `retry_escalation.<field>`, `exclude_patterns`) plus section-level `unset` (`bands.<band>`, `retry_escalation`, `exclude_patterns`), validating both the target layer and merged policy strictly before atomic write.
+`skills/apply-flow/scripts/model_policy.py` SHALL expose `set --global|--project <key> <value...> [--append | --remove] [--dry-run]` and `unset --global|--project <key> [--dry-run]` accepting dotted leaf paths (`bands.<band>.prefer|fallback|requires_confirmation`, `retry_escalation.<field>`, `exclude_patterns`) plus section-level `unset` (`bands.<band>`, `retry_escalation`, `exclude_patterns`), validating both the target layer and merged policy strictly before atomic write.
 
 #### Scenario: Sparse project set writes only overridden fields and preserves global inheritance
 - **WHEN** `model_policy.py set --project bands.complex.prefer "Gemini Neon (High)"` runs in a repo without `openspec/model-policy.yaml`
@@ -103,7 +103,7 @@ The policy schema (`version: 1`) SHALL define six uniform capability bands (`mec
 - **THEN** the command exits non-zero with a verifier-floor diagnostic and leaves all policy YAML files unchanged on disk
 
 ### Requirement: Policy Reset Subcommand
-`skills/apply-wave/scripts/model_policy.py` SHALL expose `reset --global|--project [--preset <name>] [--delete] [--dry-run]` where `reset --project` deletes `openspec/model-policy.yaml` cleanly (or reports no-op if absent), and `reset --global` rewrites `~/.config/openspec-flow/model-policy.yaml` to the selected preset (default `balanced`) or deletes the global file when `--delete` is passed.
+`skills/apply-flow/scripts/model_policy.py` SHALL expose `reset --global|--project [--preset <name>] [--delete] [--dry-run]` where `reset --project` deletes `openspec/model-policy.yaml` cleanly (or reports no-op if absent), and `reset --global` rewrites `~/.config/openspec-flow/model-policy.yaml` to the selected preset (default `balanced`) or deletes the global file when `--delete` is passed.
 
 #### Scenario: Reset project deletes sparse override file cleanly
 - **WHEN** `model_policy.py reset --project` runs while `openspec/model-policy.yaml` exists
@@ -114,7 +114,7 @@ The policy schema (`version: 1`) SHALL define six uniform capability bands (`mec
 - **THEN** it atomically overwrites `~/.config/openspec-flow/model-policy.yaml` with the validated `quality` preset; when `reset --global --delete` runs, it removes the global file cleanly
 
 ### Requirement: Policy Diff and Dry-Run Simulation Subcommand
-`skills/apply-wave/scripts/model_policy.py` SHALL expose `diff [--available <csv>] [--allow-orchestrator] [--json]` reporting every field where the effective policy or any active layer (`global`, `project`) differs from built-in defaults alongside live-enum vs. abstract-tier fallback resolution previews without writing any files.
+`skills/apply-flow/scripts/model_policy.py` SHALL expose `diff [--available <csv>] [--allow-orchestrator] [--json]` reporting every field where the effective policy or any active layer (`global`, `project`) differs from built-in defaults alongside live-enum vs. abstract-tier fallback resolution previews without writing any files.
 
 #### Scenario: Diff highlights active global and project deviations from built-in defaults
 - **WHEN** `model_policy.py diff --available "<live-csv>" --json` runs with a global preset and a sparse project override

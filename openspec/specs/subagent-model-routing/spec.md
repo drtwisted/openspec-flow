@@ -32,11 +32,11 @@ Model-routing bands, ordered exact-model preference chains, fallback tiers, veri
 On the first implementation launch where neither a global nor a project model-policy YAML exists, the workflow SHALL inspect the live available models/tiers, present a clear preview of the resulting routing table, cost ceiling, and editable file path, and confirm via the native picker (or plain-text fallback) before writing the YAML config. Subsequent launches SHALL read the config silently without re-prompting.
 
 #### Scenario: First launch previews routing flow and saves editable YAML upon confirmation
-- **WHEN** `apply-wave` starts and no active model-policy YAML exists
+- **WHEN** `apply-flow` starts and no active model-policy YAML exists
 - **THEN** the workflow renders the resolved routing flow and target config path in the message body, confirms via the native picker (allowing inline adjustments via `Other`), writes the YAML config, records an `attended` decision, and proceeds into normal execution
 
 #### Scenario: Subsequent launch reads existing policy silently
-- **WHEN** `apply-wave` starts and an active valid model-policy YAML already exists
+- **WHEN** `apply-flow` starts and an active valid model-policy YAML already exists
 - **THEN** the workflow loads and resolves the policy without pausing for onboarding
 
 ### Requirement: Deterministic Live-Enum Resolution with Abstract-Tier Fallback
@@ -62,7 +62,7 @@ Independent Step 2 verification SHALL enforce a strict flagship floor (`Gemini N
 - **THEN** the next fix attempt steps up one capability band immediately (stopping for confirmation if that step crosses into `ceiling`) instead of repeating the same lower band twice
 
 ### Requirement: Zero-Dependency Stdlib Policy CLI and Multi-Harness Portability
-All bundled policy parsing, seeding, resolution, and strict validation tooling (`skills/apply-wave/scripts/model_policy.py`) SHALL use Python 3 standard library modules only, remain portable across Antigravity, Claude Code, OpenCode, and Codex, and pass repository plugin validation and token-efficiency invariants.
+All bundled policy parsing, seeding, resolution, and strict validation tooling (`skills/apply-flow/scripts/model_policy.py`) SHALL use Python 3 standard library modules only, remain portable across Antigravity, Claude Code, OpenCode, and Codex, and pass repository plugin validation and token-efficiency invariants.
 
 #### Scenario: Policy CLI operates cleanly with Python 3 standard library only
 - **WHEN** `model_policy.py` (`init`, `show`, `resolve`, `validate --strict`) runs in a clean Python 3 environment without third-party packages such as PyYAML
@@ -77,4 +77,4 @@ All child work under `epic-2-model-routing` SHALL follow the 3-tier just-in-time
 
 #### Scenario: Tier 2 decomposes a wave into verbatim-prefixed phase handoffs
 - **WHEN** Tier 2 investigates `epic-2-model-routing-wave-<W>-<wave-slug>`
-- **THEN** it scaffolds atomic proposal-only phases named `epic-2-model-routing-wave-<W>-phase-<P>-<phase-slug>` carrying the full `epic-2-model-routing-wave-<W>` prefix verbatim and resolves every wave open question before execution via `apply-wave`
+- **THEN** it scaffolds atomic proposal-only phases named `epic-2-model-routing-wave-<W>-phase-<P>-<phase-slug>` carrying the full `epic-2-model-routing-wave-<W>` prefix verbatim and resolves every wave open question before execution via `apply-flow`

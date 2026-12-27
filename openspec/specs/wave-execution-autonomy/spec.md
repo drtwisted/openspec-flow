@@ -7,18 +7,26 @@ Defines objective, ecosystem-agnostic auto-proceed criteria, hard-stop escalatio
 ## Requirements
 
 ### Requirement: Objective Step 0 Explore Gate Auto-Proceed
-The `apply-wave` workflow SHALL auto-proceed past the Step 0 Explore-First Gate without waiting for user input when the parent wave has settled all contracts, scope boundaries, and open questions, and SHALL record an unattended planning decision explaining why.
+The `apply-flow` workflow SHALL auto-proceed past the Step 0 Explore-First Gate without waiting for user input when (a) a wave phase has `isPlanningComplete: false` and its parent wave has settled all contracts, scope boundaries, and open questions, or (b) any wave phase or standalone change already has `isPlanningComplete: true`. For standalone changes with `isPlanningComplete: false`, Step 0 SHALL always HARD STOP and enter interactive `openspec-explore`.
 
 #### Scenario: Settled parent wave qualifies for unattended planning
-- **WHEN** a phase has `isPlanningComplete: false`, zero unsettled open questions, settled upstream contracts and file scope in the parent wave, and no breaking public API or new external dependency introductions
+- **WHEN** a wave phase has `isPlanningComplete: false`, zero unsettled open questions, settled upstream contracts and file scope in the parent wave, and no breaking public API or new external dependency introductions
 - **THEN** the workflow records an `unattended` (`actor: agent`, `stage: planning`) decision citing the upstream contracts and proceeds directly to authoring and strictly validating `specs/`, `design.md`, and `tasks.md`
+
+#### Scenario: Incomplete standalone change always forces interactive explore
+- **WHEN** a standalone OpenSpec change (no parent wave) has `isPlanningComplete: false`
+- **THEN** Step 0 MUST HARD STOP and enter interactive `openspec-explore`, recording every resulting human decision as `attended` (`actor: human` or `joint`) before authoring `specs/`, `design.md`, and `tasks.md`
+
+#### Scenario: Fully planned standalone change auto-proceeds after strict validation
+- **WHEN** a standalone OpenSpec change already has `isPlanningComplete: true`
+- **THEN** Step 0 promotes any prior session decisions, runs `openspec validate <change> --strict` (and strict decision validation if unvalidated decisions exist), and proceeds directly to Pre-Step 1
 
 #### Scenario: Unsettled ambiguity forces interactive explore
 - **WHEN** a phase has any unsettled open question, conflicting upstream contract, new external dependency, or breaking API/scope change
 - **THEN** the workflow MUST stop and enter interactive `openspec-explore`, recording every resulting human decision as `attended` (`actor: human` or `joint`) before authoring planning files
 
 ### Requirement: Deterministic Pre-Step 1 Execution Plan Auto-Dispatch
-The `apply-wave` workflow SHALL classify each Step 1 implementation track into a signal-grounded capability band (`mechanical`, `routine`, `complex`, `complex_high`, or `ceiling`), resolve its model via `model_policy.py resolve`, and auto-dispatch without pausing for user confirmation when task dependencies and file scopes are unambiguous and no track crosses into a confirmation-required (`ceiling`) band, recording the dispatch decision via `decisions.py`.
+The `apply-flow` workflow SHALL classify each Step 1 implementation track into a signal-grounded capability band (`mechanical`, `routine`, `complex`, `complex_high`, or `ceiling`), resolve its model via `model_policy.py resolve`, and auto-dispatch without pausing for user confirmation when task dependencies and file scopes are unambiguous and no track crosses into a confirmation-required (`ceiling`) band, recording the dispatch decision via `decisions.py`.
 
 #### Scenario: Standard phase qualifies for Hybrid auto-dispatch
 - **WHEN** `tasks.md` is strictly valid and each single or disjoint parallel track resolves to an auto-dispatchable band (`mechanical`, `routine`, `complex`, or `complex_high` with `requires_confirmation: false`)
@@ -29,7 +37,7 @@ The `apply-wave` workflow SHALL classify each Step 1 implementation track into a
 - **THEN** the workflow MUST present the Execution Plan with band/model rationale in the message body and wait for explicit user confirmation via the native picker (plain-text fallback), recording the confirmed choice as `attended`
 
 ### Requirement: Unattended OpenSpec Skill CLI Fallback with Hard CLI Stop
-The `apply-wave` workflow SHALL automatically fall back to the working `openspec` CLI when an `openspec-*` skill file cannot be read, recording an unattended decision, while continuing to hard-stop whenever the `openspec` CLI itself is unavailable or fails.
+The `apply-flow` workflow SHALL automatically fall back to the working `openspec` CLI when an `openspec-*` skill file cannot be read, recording an unattended decision, while continuing to hard-stop whenever the `openspec` CLI itself is unavailable or fails.
 
 #### Scenario: Unreadable openspec sub-skill with working CLI
 - **WHEN** an `openspec-*` `SKILL.md` cannot be read but `openspec` CLI commands execute cleanly
@@ -40,7 +48,7 @@ The `apply-wave` workflow SHALL automatically fall back to the working `openspec
 - **THEN** the workflow MUST stop immediately, notify the user, and wait for explicit direction before continuing
 
 ### Requirement: Objective Step 4 Simple Commit Plan Auto-Commit
-The `apply-wave` workflow SHALL auto-execute local-only Conventional Commits in Step 4 without waiting for user approval ONLY when the working tree matches the simple commit footprint, and SHALL stop for explicit approval on any non-simple change (including project-scoped `openspec/model-policy.yaml` changes) without reprinting already-presented Commit Plans or unattended decision digests after approval.
+The `apply-flow` workflow SHALL auto-execute local-only Conventional Commits in Step 4 without waiting for user approval ONLY when the working tree matches the simple commit footprint, and SHALL stop for explicit approval on any non-simple change (including project-scoped `openspec/model-policy.yaml` changes) without reprinting already-presented Commit Plans or unattended decision digests after approval.
 
 #### Scenario: Simple phase commit footprint qualifies for unattended local commit
 - **WHEN** Step 2 returned a fresh `VERDICT: PASS` with zero gaps, Step 3 archive/sync and strict decision validation succeeded, the working tree contains zero unrelated or pre-existing dirty files, all touched paths are strictly planned source files, related tests, and related OpenSpec artifacts (`openspec/changes/`, `openspec/specs/`, `openspec/decisions/`, excluding `openspec/model-policy.yaml`), and no deletions or renames occur outside OpenSpec archive moves
@@ -51,66 +59,66 @@ The `apply-wave` workflow SHALL auto-execute local-only Conventional Commits in 
 - **THEN** the workflow MUST stop, present the formatted Commit Plan and `unattended` decision digest, wait for explicit user approval, record the human approval or adjustments as an `attended` (`actor: human`, `stage: commit`) decision before committing, execute the approved commits, and report only a concise commit confirmation (executed commit SHAs and subjects, clean working tree status, and a brief delta note only if the user requested adjustments) without re-running the unattended decision summary or reprinting the already-presented Commit Plan or unattended decision digest
 
 ### Requirement: Mandatory Recording of Attended and Unattended Decisions
-Both `apply-wave` and `plan-waves` SHALL require recording every substantive planning, execution, verification, archive, commit, and human decision via the bundled decision utility, and Step 2 verification SHALL validate the decision store strictly.
+Both `apply-flow` and `plan-waves` SHALL require recording every substantive planning, execution, verification, archive, commit, and human decision via the bundled decision utility, and Step 2 verification SHALL validate the decision store strictly.
 
 #### Scenario: Human directive or explore choice is recorded
 - **WHEN** the user answers an explore question, overrides an execution plan, adjusts a commit plan, approves a descope, or gives a substantive directive during a session
 - **THEN** the workflow MUST record that choice with `mode: attended` and `actor: human` (or `joint`) via the decision utility
 
 #### Scenario: Step 2 verifier audits decision tracking completeness and validity
-- **WHEN** the independent higher-tier verifier runs Step 2 on a phase
-- **THEN** the verifier MUST execute strict decision validation on the phase and verify that key planning, dispatch, implementation, and human decisions are recorded before returning `VERDICT: PASS`
+- **WHEN** the independent higher-tier verifier runs Step 2 on a change
+- **THEN** the verifier MUST execute strict decision validation on the change and verify that key planning, dispatch, implementation, and human decisions are recorded before returning `VERDICT: PASS`
 
 ### Requirement: Sibling Skill Synchronization
-The `plan-waves` skill SHALL remain synchronized with `apply-wave` via a concise Tier 3 workflow summary reflecting policy-driven model routing, autonomous gates, and split Step 4 post-commit reporting, record Tier 1 and Tier 2 explore and planning decisions using the shared decision utility, avoid reprinting already-confirmed plans or explore summaries across all interactive gates, and enforce the same epic-scoped wave/phase naming contract and parent-prefix derivation.
+`plan-waves` SHALL stay synchronized with `apply-flow` via a concise Tier 3 summary (policy routing, autonomous gates, split Step 4 reporting), record Tier 1/2 decisions via `skills/apply-flow/scripts/decisions.py`, avoid reprinting confirmed plans across interactive gates, and share the epic-scoped naming contract.
 
 #### Scenario: Tier 1 and Tier 2 planning records decisions via shared utility
 - **WHEN** an agent runs Tier 1 Epic planning or Tier 2 Wave planning using `plan-waves`
-- **THEN** the skill directs recording both attended human decisions and session/change planning decisions with the bundled decision utility and displays a concise, synchronized Tier 3 autonomous + policy-routed + decision-tracked summary (including distinct auto-commit vs. post-approval Step 4 handoff outputs) in its workflow diagram
+- **THEN** the skill directs recording both attended human decisions and session/change planning decisions with the bundled decision utility in `skills/apply-flow/scripts/decisions.py` and displays a concise, synchronized Tier 3 autonomous + policy-routed + decision-tracked summary (including distinct auto-commit vs. post-approval Step 4 handoff outputs) in its workflow diagram
 
 #### Scenario: Tier 1 and Tier 2 post-approval commit confirmation avoids reprinting the Commit Plan
 - **WHEN** the user approves a Tier 1 or Tier 2 Commit Plan in `plan-waves` and the workflow executes the approved commits
 - **THEN** the workflow reports only concise executed commit SHAs, commit subjects, clean working tree status, and any brief adjustment note without reprinting the already-approved Commit Plan
 
 #### Scenario: Sibling skills share epic-scoped wave and phase naming conventions
-- **WHEN** an agent transitions from Tier 2 wave planning in `plan-waves` to Tier 3 phase execution in `apply-wave`
-- **THEN** both skills use the identical `epic-<E>-<short-name>-wave-<W>-phase-<P>-<phase-slug>` naming contract, derive `<wave-prefix>` from the parent wave (supporting legacy `wave-<W>-*` waves), and match both forms in their frontmatter discovery descriptions
+- **WHEN** an agent transitions from Tier 2 wave planning in `plan-waves` to Tier 3 phase execution in `apply-flow`
+- **THEN** both skills use the identical `epic-<E>-<short-name>-wave-<W>-phase-<P>-<phase-slug>` naming contract, derive `<wave-prefix>` from the parent wave (supporting legacy `wave-<W>-*` waves), and reference `apply-flow` consistently
 
 ### Requirement: Single-File Skill Compaction Without Weakened Invariants
-Both `skills/apply-wave/SKILL.md` and `skills/plan-waves/SKILL.md` SHALL remain single-file skills without extracting `references/*.md` files that add runtime file-read round-trips, while removing intra-file and cross-skill prose duplication, retaining high-signal anti-drift rationalizations and red flags, and passing multi-harness plugin validation and benchmark invariant checks.
+Both `skills/apply-flow/SKILL.md` and `skills/plan-waves/SKILL.md` SHALL remain single-file skills without extracting `references/*.md` files that add runtime file-read round-trips, while removing intra-file and cross-skill prose duplication, retaining high-signal anti-drift rationalizations and red flags, and passing multi-harness plugin validation and benchmark invariant checks.
 
 #### Scenario: Single-file compaction reduces Surface 1 footprint with zero added round-trips
-- **WHEN** `skills/apply-wave/SKILL.md` and `skills/plan-waves/SKILL.md` are compacted in place by removing duplicated workflow diagrams, repeated `$DECISIONS_CLI add` flag blocks, verbatim step restatements in Rationalizations and Red Flags, and redundant Naming/Explore prose
-- **THEN** Surface 1 token footprint decreases measurably without adding `references/*.md` runtime reads, and `tests/token_benchmark.py --check`, `unittest`, `scripts/sync_plugin.py`, `scripts/validate_plugin.py --strict`, and `scripts/package_codex.py --check` all pass
+- **WHEN** `skills/apply-flow/SKILL.md` and `skills/plan-waves/SKILL.md` are maintained as compact single-file skills without adding `references/*.md` runtime reads
+- **THEN** `tests/token_benchmark.py --check`, `unittest`, `scripts/sync_plugin.py`, `scripts/validate_plugin.py --strict`, and `scripts/package_codex.py --check` all pass
 
 #### Scenario: Commit approval invariant anchors directly to the authoritative Commit Plan step
 - **WHEN** `tests/token_benchmark.py --check` evaluates the `plan-waves` Commit Plan approval anchor
 - **THEN** the authoritative Commit Plan step in `skills/plan-waves/SKILL.md` directly satisfies the mandatory approval-before-commit regex rather than relying on a Rationalizations table row
 
 ### Requirement: Interactive Gate Post-Alignment Non-Echo Guardrails
-All interactive stop/approval gates across `apply-wave` (Step 0 Explore-First Gate, Pre-Step 1 Execution Plan Gate, Step 4 Commit Plan Gate) and `plan-waves` (Tier 1/2 Explore-First Gate, Tier 1/2 Commit Plan Gate) SHALL include an explicit post-alignment or post-confirmation non-echo rule prohibiting reprinting already-presented option tables, plans, or digests while preserving brief delta notes for user-requested adjustments.
+All interactive stop/approval gates across `apply-flow` (Step 0 Explore-First Gate, Pre-Step 1 Execution Plan Gate, Step 4 Commit Plan Gate) and `plan-waves` (Tier 1/2 Explore-First Gate, Tier 1/2 Commit Plan Gate) SHALL include an explicit post-alignment or post-confirmation non-echo rule prohibiting reprinting already-presented option tables, plans, or digests while preserving brief delta notes for user-requested adjustments.
 
 #### Scenario: Interactive explore or execution plan approval avoids cross-turn reprinting
-- **WHEN** a user aligns during `apply-wave` Step 0 interactive explore, confirms a Pre-Step 1 Execution Plan, or aligns/confirms the `plan-waves` Tier 1/2 Explore-First Gate (interactive or fast-path)
+- **WHEN** a user aligns during `apply-flow` Step 0 interactive explore, confirms a Pre-Step 1 Execution Plan, or aligns/confirms the `plan-waves` Tier 1/2 Explore-First Gate (interactive or fast-path)
 - **THEN** the workflow records the attended decision and proceeds directly without reprinting already-presented explore option tables, trade-off matrices, fast-path summaries, or Execution Plans, emitting only a brief delta note if the user requested adjustments
 
 #### Scenario: Benchmark harness verifies 5/5 interactive gate non-echo coverage
-- **WHEN** `python3 tests/token_benchmark.py --check` evaluates Surface 4 interactive gates and Effectiveness-First structural anchors after Wave 2
+- **WHEN** `python3 tests/token_benchmark.py --check` evaluates Surface 4 interactive gates and Effectiveness-First structural anchors
 - **THEN** all 5 interactive gates report `has_no_reprint_rule: true` (`gates_without_no_reprint_rule: 0`) and stripping any gate's non-echo rule causes `--check` to fail
 
 ### Requirement: Unchanged-State Validation and CLI Output Pruning
-Both `apply-wave` and `plan-waves` SHALL prune provably redundant unchanged-state validation calls and verbose JSON status/list dumps while retaining every mandatory safety boundary (post-mutation spec validation, independent Step 2 strict decision validation, Step 3 post-archive `--all --strict` / `--specs --strict` / `--archived`, and Tier validation).
+Both `apply-flow` and `plan-waves` SHALL prune provably redundant unchanged-state validation calls and verbose JSON status/list dumps while retaining every mandatory safety boundary (post-mutation spec validation, independent Step 2 strict decision validation, Step 3 post-archive `--all --strict` / `--specs --strict` / `--archived`, and Tier validation).
 
 #### Scenario: Post-write decision additions validate in-process instead of spawning extra subprocesses
-- **WHEN** `apply-wave` (Step 0 or Step 4) or `plan-waves` (post-approval Commit Plan) records a decision where no other decision files changed
+- **WHEN** `apply-flow` (Step 0 or Step 4) or `plan-waves` (post-approval Commit Plan) records a decision where no other decision files changed
 - **THEN** the workflow uses `decisions.py add ... --validate` in one invocation rather than running a separate follow-up `decisions.py validate --strict` subprocess
 
 #### Scenario: Plain OpenSpec status/list and conditional spec validation avoid unchanged-state churn
-- **WHEN** `apply-wave` or `plan-waves` checks artifact status, lists active changes/child handoffs, or runs post-planning validation with no `openspec/specs/` mutations
+- **WHEN** `apply-flow` or `plan-waves` checks artifact status, lists active changes/child handoffs, or runs post-planning validation with no `openspec/specs/` mutations
 - **THEN** the workflow uses concise plain `openspec status` and `openspec list` (avoiding per-child `openspec status --json` loops), skips provably redundant duplicate validates (such as `--change` right before `--all --strict`, pre-`sync` validate, or unchanged Step 1 `openspec validate`), and runs `openspec validate --specs --strict --report findings` only after spec syncs
 
 ### Requirement: Path-Referenced Step 1 and Step 2 Dispatch Handoffs
-The `apply-wave` orchestrator SHALL pass dynamic execution context inline (phase name, assigned task IDs, exact disjoint file scopes, active CLI fallback notice, current `[GAP-k]` retry list, and non-disk user directives) while referencing on-disk OpenSpec artifacts (`proposal.md`, `design.md`, `tasks.md`, `specs/`, `decisions/`, and parent-wave files) strictly by concrete path without copy-pasting prose.
+The `apply-flow` orchestrator SHALL pass dynamic execution context inline (change name, assigned task IDs, exact disjoint file scopes, active CLI fallback notice, current `[GAP-k]` retry list, and non-disk user directives) while referencing on-disk OpenSpec artifacts (`proposal.md`, `design.md`, `tasks.md`, `specs/`, `decisions/`, and parent-wave files when present) strictly by concrete path without copy-pasting prose.
 
 #### Scenario: Step 1 dispatch prompt avoids duplicating on-disk artifacts
 - **WHEN** the orchestrator dispatches one or more lower-tier Step 1 implementer subagents
@@ -132,10 +140,10 @@ Independent higher-tier Step 2 verification SHALL run every verification command
 - **THEN** it omits redundant PASS-row Markdown tables, emits structured `[GAP-k] <task/req> | <file:line> | <expected vs observed> | <minimal fix hint> | <verify cmd>` items, and the orchestrator passes only the attempt count, current `[GAP-k]` items, affected file paths, and artifact paths to the fix subagent while requiring a fresh independent full-suite Step 2 re-verification on the final working tree
 
 ### Requirement: Native Interactive Gate Prompting with Plain-Text Fallback
-Both `apply-wave` and `plan-waves` SHALL prefer the harness's native interactive question tool (`ask_question`, `AskUserQuestion`, `question`, `request_user_input`) at mandatory human gates and hard stops, falling back to plain text when unavailable or headless. Each gate SHALL render context above the picker in the same turn, present concrete terminal actions (`(Recommended)` first, unnumbered, no manual `"Other"`), record `attended` decisions via `decisions.py`, and preserve Non-Echo rules.
+Both `apply-flow` and `plan-waves` SHALL prefer the harness's native interactive question tool (`ask_question`, `AskUserQuestion`, `question`, `request_user_input`) at mandatory human gates and hard stops, falling back to plain text when unavailable or headless. Each gate SHALL render context above the picker in the same turn, present concrete terminal actions (`(Recommended)` first, unnumbered, no manual `"Other"`), record `attended` decisions via `decisions.py`, and preserve Non-Echo rules.
 
 #### Scenario: Interactive harness renders plan above terminal action picker
-- **WHEN** `plan-waves` (Tier 1/2 Explore-First fast-path or Commit Plan gate) or `apply-wave` (Step 0 explore, Pre-Step 1 Execution Plan stop, Step 2 escalation/descope, Step 4 non-simple Commit Plan, or broken CLI hard stop) pauses for human input in a harness that exposes a native interactive question tool
+- **WHEN** `plan-waves` (Tier 1/2 Explore-First fast-path or Commit Plan gate) or `apply-flow` (Step 0 explore, Pre-Step 1 Execution Plan stop, Step 2 escalation/descope, Step 4 non-simple Commit Plan, or broken CLI hard stop) pauses for human input in a harness that exposes a native interactive question tool
 - **THEN** the workflow renders the full summary, Execution Plan, trade-offs, or Commit Plan (plus unattended digest in Step 4) in the response message body and invokes the native question tool in the same turn with 2–4 unnumbered concrete terminal actions (never bare Yes/No or two-turn adjustment options; first prefixed `(Recommended)`; no manual `"Other"` option or `"select all that apply"` wording; question text hinting at built-in `Other` for single-turn adjustments), records the user's selection or `Other` adjustment as an `attended` decision via `decisions.py`, and proceeds without reprinting already-presented plans or digests
 
 #### Scenario: Headless or tool-less environment falls back to plain text
@@ -143,10 +151,10 @@ Both `apply-wave` and `plan-waves` SHALL prefer the harness's native interactive
 - **THEN** the workflow presents the same rendered context and concrete terminal action choices as a concise plain-text prompt, waits for explicit user input, records the resulting `attended` decision via `decisions.py`, and preserves all safety gates and Non-Echo guardrails
 
 ### Requirement: Dependency-Aware Explore Q&A Batching and Direct Post-Resolution Authoring
-During interactive Explore-First gates in `plan-waves` (Tier 1/2) and `apply-wave` (Step 0), open questions SHALL use dependency-aware batching via the native interactive question tool (blocking questions first, up to 3–4 independent questions per batch, multi-select for scope checklists where supported) and SHALL proceed directly to recording attended decisions and authoring OpenSpec artifacts once all open questions are resolved cleanly.
+During interactive Explore-First gates in `plan-waves` (Tier 1/2) and `apply-flow` (Step 0), open questions SHALL use dependency-aware batching via the native interactive question tool (blocking questions first, up to 3–4 independent questions per batch, multi-select for scope checklists where supported) and SHALL proceed directly to recording attended decisions and authoring OpenSpec artifacts once all open questions are resolved cleanly.
 
 #### Scenario: Independent open questions batch into a single picker call and auto-author on clean resolution
-- **WHEN** a wave or phase has 2–4 mutually independent open questions during the Explore-First Gate
+- **WHEN** a wave, phase, or standalone change has 2–4 mutually independent open questions during the Explore-First Gate
 - **THEN** the workflow renders its grounded findings, trade-offs, and recommendations in the message body, batches those independent questions into a single native picker call (with `(Recommended)` prefixed on each question's default option), records each answered choice via `decisions.py` (`mode: attended`), and proceeds directly to authoring OpenSpec artifacts without an extra "ready to author" confirmation turn unless an answer opens new unsettled trade-offs
 
 #### Scenario: Dependent open questions resolve blocking decisions before follow-ups
@@ -154,23 +162,34 @@ During interactive Explore-First gates in `plan-waves` (Tier 1/2) and `apply-wav
 - **THEN** the workflow asks only the blocking question(s) first before presenting dependent follow-up options, and pauses for additional explore only while substantive trade-offs remain unsettled
 
 ### Requirement: Conditional Commit Plan Chaining to Next Unblocked Wave or Phase
-At Commit Plan approval gates in `plan-waves` (Tier 1/2) and non-simple `apply-wave` Step 4, the native picker SHALL conditionally offer `(Recommended) Approve, commit, and start <next-change>` as option 1 whenever a concrete next unblocked wave or phase exists, and SHALL omit it on final commits. Selecting the chaining option SHALL execute the approved local commits and enter the next tier or phase with all normal safety gates intact.
+At Commit Plan approval gates in `plan-waves` (Tier 1/2) and non-simple `apply-flow` Step 4, the native picker SHALL conditionally offer `(Recommended) Approve, commit, and start <next-change>` as option 1 whenever a concrete next unblocked wave or phase exists, and SHALL omit it on final commits or standalone changes. Selecting the chaining option SHALL execute the approved local commits and enter the next tier or phase with all normal safety gates intact.
 
 #### Scenario: Commit Plan with concrete next unblocked wave or phase offers 1-click chaining first
-- **WHEN** a Commit Plan gate pauses for approval and a concrete next unblocked wave (`plan-waves` Tier 2) or phase (`apply-wave` Step 0) exists
+- **WHEN** a Commit Plan gate pauses for approval and a concrete next unblocked wave (`plan-waves` Tier 2) or phase (`apply-flow` Step 0) exists
 - **THEN** the native picker presents `(Recommended) Approve, commit, and start <next-change>` first, followed by `Approve and commit locally` and `Leave changes uncommitted for now`; if the user selects the chaining option, the workflow records the `attended` commit decision, executes the approved local commits, reports concise SHAs/status without reprinting the Commit Plan, and immediately starts `<next-change>` with all normal gates intact
 
 #### Scenario: Final commit of a wave or epic omits the chaining option
-- **WHEN** a Commit Plan gate pauses for approval and no concrete next unblocked wave or phase remains
+- **WHEN** a Commit Plan gate pauses for approval on a standalone change or when no concrete next unblocked wave or phase remains
 - **THEN** the native picker omits the chaining option and presents `(Recommended) Approve and commit locally` followed by `Leave changes uncommitted for now`
 
 ### Requirement: First-Run Model-Policy Onboarding, Live-Enum Resolution, and Smart Escalation
-`apply-wave` SHALL resolve subagent models via `model_policy.py` against live enums with abstract-tier fallback, run one-time onboarding when unconfigured (cross-linking `configure-models`), fail fast on invalid YAML without redundant Step 2 validation, enforce the strict Step 2 verifier floor, and step up one band after 1 failed Step 2 attempt on logic/spec/design gaps.
+`apply-flow` SHALL resolve subagent models via `model_policy.py` against live enums with abstract-tier fallback, run one-time onboarding when unconfigured (cross-linking `configure-models`), fail fast on invalid YAML without redundant Step 2 validation, enforce the strict Step 2 verifier floor, and step up one band after 1 failed Step 2 attempt on logic/spec/design gaps.
 
 #### Scenario: First implementation launch with no policy YAML previews routing flow and confirms save scope
-- **WHEN** `apply-wave` runs `model_policy.py show --available "<live-csv>" --json` and `configured` is `false`
+- **WHEN** `apply-flow` runs `model_policy.py show --available "<live-csv>" --json` and `configured` is `false`
 - **THEN** the workflow renders the resolved 6-band routing preview, cost ceiling, editable file paths, and a concise pointer to `configure-models` for preset selection or fine-tuning in the message body, invokes the native picker (plain-text fallback; built-in `Other` hint) with `(Recommended) Save user-global policy (~/.config/openspec-flow/model-policy.yaml) and continue`, `Save project policy (openspec/model-policy.yaml) and continue`, and `Use built-in defaults for this run without saving`, initializes the chosen file (if any), records an `attended` decision, and proceeds without reprinting the table
 
 #### Scenario: Subsequent launches resolve silently with live-enum matching and abstract-tier fallback
 - **WHEN** an active valid policy YAML already exists on disk
-- **THEN** `apply-wave` skips onboarding, treats invoking `apply-wave` as explicit authorization to pass resolved live picker `Model (Effort)` values up to the policy ceiling (never `Orchestrator (*)` for leaf subagents unless requested), automatically falls back to `flash_lite`/`flash`/`pro`/`inherit` when exact entries are absent, enforces the Step 2 `verifier` floor, steps up one band after 1 failure on logic/spec/design gaps (2 on mechanical misses), and runs `model_policy.py validate --all --strict` in Step 2 only if a policy YAML changed in that phase
+- **THEN** `apply-flow` skips onboarding, treats invoking `apply-flow` as explicit authorization to pass resolved live picker `Model (Effort)` values up to the policy ceiling (never `Orchestrator (*)` for leaf subagents unless requested), automatically falls back to `flash_lite`/`flash`/`pro`/`inherit` when exact entries are absent, enforces the Step 2 `verifier` floor, steps up one band after 1 failure on logic/spec/design gaps (2 on mechanical misses), and runs `model_policy.py validate --all --strict` in Step 2 only if a policy YAML changed in that change
+
+### Requirement: Conditional Parent-Wave Lifecycle for Standalone vs. Wave Phase Execution
+The `apply-flow` workflow SHALL detect whether the target change is a wave phase (`<wave-prefix>-phase-<P>-<phase-slug>`) or a standalone OpenSpec change, executing parent-wave resolution, prerequisite verification, Step 3 parent-wave ticking/archiving, and Step 4 next-phase chaining ONLY when a parent wave applies, while executing standalone changes end-to-end without requiring any parent wave.
+
+#### Scenario: Standalone OpenSpec change completes Steps 0 through 4 without a parent wave
+- **WHEN** `apply-flow` executes a standalone OpenSpec change (such as `add-feature-x`) that does not match `<wave-prefix>-phase-<P>-*`
+- **THEN** Step 0 skips parent-wave lookup and prerequisite checks, Step 3 syncs specs, archives `<change>`, and runs `decisions.py sync --change <change>` without modifying any parent wave, and Step 4 presents final-commit picker options without wave-phase chaining
+
+#### Scenario: Wave phase change preserves full parent-wave coordination
+- **WHEN** `apply-flow` executes a change matching `<wave-prefix>-phase-<P>-<phase-slug>`
+- **THEN** Step 0 resolves the parent wave and verifies `Depends on:` prerequisites, Step 3 ticks the phase in `<parent-wave>/tasks.md` and archives `<parent-wave>` on its final phase, and Step 4 offers next-change chaining when a concrete unblocked sibling phase or next wave exists
