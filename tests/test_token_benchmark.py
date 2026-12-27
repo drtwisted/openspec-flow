@@ -96,7 +96,7 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 26 mandatory structural anchors verified.",
+            "PASS: All 31 mandatory structural anchors verified.",
             "PASS/FAIL asymmetry ratio:",
         ):
             self.assertIn(expected, p_md.stdout)
@@ -113,6 +113,7 @@ class FourSurfacesTestCase(unittest.TestCase):
         self.assertIn("skills/apply-flow/SKILL.md", paths)
         self.assertIn("skills/plan-waves/SKILL.md", paths)
         self.assertIn("skills/configure-models/SKILL.md", paths)
+        self.assertIn("skills/plan-roadmap/SKILL.md", paths)
         self.assertGreater(s1["total_bytes"], 0)
         self.assertGreater(s1["total_est_tokens"], 0)
         self.assertGreaterEqual(s1["cross_skill_overlap_ratio"], 0.0)
@@ -378,6 +379,27 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             ("skills/configure-models/SKILL.md", r"flash_lite[^\n]*flash[^\n]*pro[^\n]*inherit", "fallback_tier", "configure-models:multi_harness_fallback_and_git_discipline"),
             ("skills/configure-models/SKILL.md", r"uncommitted\s+by\s+default", "auto-committed", "configure-models:multi_harness_fallback_and_git_discipline"),
             ("skills/configure-models/SKILL.md", r"Never\s+run\s+`?git\s+add`?\s+or\s+`?git\s+commit`?", "Run git commit directly", "configure-models:multi_harness_fallback_and_git_discipline"),
+            ("skills/plan-roadmap/SKILL.md", r"Explore-First\s+Gate", "Planning Check", "plan-roadmap:explore_first_gate_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", r"openspec-explore", "manual-notes", "plan-roadmap:explore_first_gate_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", r"STOP\s+for\s+confirmation", "continue automatically", "plan-roadmap:explore_first_gate_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", r"ask_question[^\n]*request_user_input", "free-text prompt", "plan-roadmap:explore_first_gate_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", r"plain-text\s+fallback", "picker only", "plan-roadmap:explore_first_gate_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", tb._NO_REPRINT_RE.pattern, "always echo", "plan-roadmap:explore_first_gate_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", r"(?:roadmap\.py|\$ROADMAP_CLI)", "roadmap_tool", "plan-roadmap:roadmap_cli_and_hard_stop"),
+            ("skills/plan-roadmap/SKILL.md", r"HARD STOP", "NOTE", "plan-roadmap:roadmap_cli_and_hard_stop"),
+            ("skills/plan-roadmap/SKILL.md", r"Never\s+hand-edit\s+`?roadmap\.yaml`?", "Edit roadmap.yaml directly", "plan-roadmap:roadmap_cli_and_hard_stop"),
+            ("skills/plan-roadmap/SKILL.md", r"malformed\s+YAML|invalid\s+active\s+YAML", "broken file", "plan-roadmap:roadmap_cli_and_hard_stop"),
+            ("skills/plan-roadmap/SKILL.md", r"\bparking_log\b", "history_list", "plan-roadmap:parking_lot_active_force_guard"),
+            ("skills/plan-roadmap/SKILL.md", r"--force\s+--reason[^\n]*explicit\s+user\s+confirmation", "--force silently", "plan-roadmap:parking_lot_active_force_guard"),
+            ("skills/plan-roadmap/SKILL.md", r"\bmilestone\s+unpark\b", "milestone restore", "plan-roadmap:parking_lot_active_force_guard"),
+            ("skills/plan-roadmap/SKILL.md", r"\bepic\s+unpark\b", "epic restore", "plan-roadmap:parking_lot_active_force_guard"),
+            ("skills/plan-roadmap/SKILL.md", r"--general\b", "--global", "plan-roadmap:general_decision_tracking"),
+            ("skills/plan-roadmap/SKILL.md", r"openspec/decisions/_general/", "openspec/notes/", "plan-roadmap:general_decision_tracking"),
+            ("skills/plan-roadmap/SKILL.md", r"(?:decisions\.py|\$DECISIONS_CLI)\s+validate\b[^\n]*--all[^\n]*--strict", "decisions check", "plan-roadmap:general_decision_tracking"),
+            ("skills/plan-roadmap/SKILL.md", r"Commit Plan", "Save Summary", "plan-roadmap:commit_plan_approval_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", r"Never\s+run\s+(?:`?git\s+add`?\s+or\s+)?`?git\s+commit`?[^\n]*approv", "Run git commit directly", "plan-roadmap:commit_plan_approval_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*plan-waves\s*for\s*<RE-ID>", "Approve commit only", "plan-roadmap:commit_plan_approval_and_no_reprint"),
+            ("skills/plan-roadmap/SKILL.md", tb._NO_REPRINT_RE.pattern, "always echo", "plan-roadmap:commit_plan_approval_and_no_reprint"),
         ]
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -419,7 +441,7 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         report = tb.run_benchmark(REPO_ROOT)
         inv = report["effectiveness_invariants"]
         self.assertTrue(inv["all_passed"], msg=inv["missing_anchors"])
-        self.assertEqual(inv["total_checks"], 26)
+        self.assertEqual(inv["total_checks"], 31)
         for skill_name in ("apply-flow", "plan-waves"):
             checks = {c["name"]: c for c in inv["skills"][skill_name]["checks"]}
             self.assertTrue(checks[f"{skill_name}:interactive_gate_prompting"]["passed"])
@@ -441,6 +463,23 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             "multi_harness_fallback_and_git_discipline",
         ):
             self.assertTrue(checks[f"configure-models:{anchor_name}"]["passed"])
+
+    def test_plan_roadmap_anchors_pass(self) -> None:
+        report = tb.run_benchmark(REPO_ROOT)
+        inv = report["effectiveness_invariants"]
+        self.assertIn("plan-roadmap", inv["skills"])
+        skill_inv = inv["skills"]["plan-roadmap"]
+        self.assertTrue(skill_inv["passed"], msg=inv["missing_anchors"])
+        checks = {c["name"]: c for c in skill_inv["checks"]}
+        self.assertEqual(len(checks), 5)
+        for anchor_name in (
+            "explore_first_gate_and_no_reprint",
+            "roadmap_cli_and_hard_stop",
+            "parking_lot_active_force_guard",
+            "general_decision_tracking",
+            "commit_plan_approval_and_no_reprint",
+        ):
+            self.assertTrue(checks[f"plan-roadmap:{anchor_name}"]["passed"])
 
 
 class TranscriptIngestionTestCase(unittest.TestCase):

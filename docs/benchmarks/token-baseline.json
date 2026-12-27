@@ -3,7 +3,7 @@
     "all_passed": true,
     "failed_checks": 0,
     "missing_anchors": [],
-    "passed_checks": 26,
+    "passed_checks": 31,
     "skills": {
       "apply-flow": {
         "checks": [
@@ -100,6 +100,36 @@
         ],
         "passed": true
       },
+      "plan-roadmap": {
+        "checks": [
+          {
+            "missing_patterns": [],
+            "name": "plan-roadmap:explore_first_gate_and_no_reprint",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "plan-roadmap:roadmap_cli_and_hard_stop",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "plan-roadmap:parking_lot_active_force_guard",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "plan-roadmap:general_decision_tracking",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "plan-roadmap:commit_plan_approval_and_no_reprint",
+            "passed": true
+          }
+        ],
+        "passed": true
+      },
       "plan-waves": {
         "checks": [
           {
@@ -151,13 +181,13 @@
         "passed": true
       }
     },
-    "total_checks": 26
+    "total_checks": 31
   },
   "schema_version": "1.0",
   "surface_1_skills": {
-    "cross_skill_overlap_ratio": 0.062277,
+    "cross_skill_overlap_ratio": 0.061428,
     "cross_skill_shared_shingles": 401,
-    "cross_skill_union_shingles": 6439,
+    "cross_skill_union_shingles": 6528,
     "files": [
       {
         "bytes": 29568,
@@ -350,12 +380,99 @@
         "words": 1204
       },
       {
-        "bytes": 23405,
-        "chars": 23332,
-        "est_tokens": 8112,
-        "intra_file_duplication_ratio": 0.061862,
+        "bytes": 9351,
+        "chars": 9339,
+        "est_tokens": 3167,
+        "intra_file_duplication_ratio": 0.021538,
         "kind": "skill",
-        "lines": 241,
+        "lines": 108,
+        "path": "skills/plan-roadmap/SKILL.md",
+        "sections": [
+          {
+            "bytes": 316,
+            "chars": 316,
+            "est_tokens": 95,
+            "heading": "(preamble)",
+            "lines": 11,
+            "words": 39
+          },
+          {
+            "bytes": 1241,
+            "chars": 1239,
+            "est_tokens": 418,
+            "heading": "Overview & CLI Discovery",
+            "lines": 16,
+            "words": 142
+          },
+          {
+            "bytes": 909,
+            "chars": 905,
+            "est_tokens": 272,
+            "heading": "Interactive Gate Prompting",
+            "lines": 8,
+            "words": 123
+          },
+          {
+            "bytes": 1387,
+            "chars": 1385,
+            "est_tokens": 431,
+            "heading": "Explore-First Gate (Mandatory Before Any Roadmap Mutation)",
+            "lines": 8,
+            "words": 181
+          },
+          {
+            "bytes": 436,
+            "chars": 436,
+            "est_tokens": 151,
+            "heading": "Tier 0 Decision Tracking (`--general`)",
+            "lines": 8,
+            "words": 44
+          },
+          {
+            "bytes": 2092,
+            "chars": 2092,
+            "est_tokens": 799,
+            "heading": "Workflows",
+            "lines": 24,
+            "words": 271
+          },
+          {
+            "bytes": 1713,
+            "chars": 1711,
+            "est_tokens": 541,
+            "heading": "Validation, Commit Plan & Scope Discipline",
+            "lines": 16,
+            "words": 225
+          },
+          {
+            "bytes": 602,
+            "chars": 602,
+            "est_tokens": 243,
+            "heading": "Quick Command Reference",
+            "lines": 10,
+            "words": 80
+          },
+          {
+            "bytes": 655,
+            "chars": 653,
+            "est_tokens": 217,
+            "heading": "Red Flags \u2014 STOP Immediately",
+            "lines": 7,
+            "words": 79
+          }
+        ],
+        "skill": "plan-roadmap",
+        "total_shingles": 1300,
+        "unique_shingles": 1286,
+        "words": 1184
+      },
+      {
+        "bytes": 24011,
+        "chars": 23938,
+        "est_tokens": 8331,
+        "intra_file_duplication_ratio": 0.063816,
+        "kind": "skill",
+        "lines": 242,
         "path": "skills/plan-waves/SKILL.md",
         "sections": [
           {
@@ -367,12 +484,12 @@
             "words": 61
           },
           {
-            "bytes": 3792,
-            "chars": 3784,
-            "est_tokens": 1295,
+            "bytes": 3908,
+            "chars": 3900,
+            "est_tokens": 1335,
             "heading": "Workflow Loop",
             "lines": 54,
-            "words": 375
+            "words": 388
           },
           {
             "bytes": 1274,
@@ -423,20 +540,20 @@
             "words": 56
           },
           {
-            "bytes": 2678,
-            "chars": 2678,
-            "est_tokens": 1002,
+            "bytes": 2976,
+            "chars": 2976,
+            "est_tokens": 1112,
             "heading": "Tier 1: Organize an Epic into Waves",
-            "lines": 21,
-            "words": 319
+            "lines": 22,
+            "words": 353
           },
           {
-            "bytes": 3239,
-            "chars": 3235,
-            "est_tokens": 1210,
+            "bytes": 3431,
+            "chars": 3427,
+            "est_tokens": 1279,
             "heading": "Tier 2: Investigate a Wave & Decompose into Phases",
             "lines": 24,
-            "words": 380
+            "words": 398
           },
           {
             "bytes": 3641,
@@ -464,18 +581,18 @@
           }
         ],
         "skill": "plan-waves",
-        "total_shingles": 3039,
-        "unique_shingles": 2939,
-        "words": 2775
+        "total_shingles": 3134,
+        "unique_shingles": 3028,
+        "words": 2840
       }
     ],
-    "total_bytes": 62487,
-    "total_chars": 62310,
-    "total_est_tokens": 21040,
-    "total_lines": 539
+    "total_bytes": 72444,
+    "total_chars": 72255,
+    "total_est_tokens": 24426,
+    "total_lines": 648
   },
   "surface_2_cli": {
-    "static_lifecycle_command_refs": 32,
+    "static_lifecycle_command_refs": 34,
     "static_lifecycle_commands": {
       "per_skill": {
         "apply-flow": {
@@ -492,6 +609,13 @@
           "openspec_validate": 0,
           "total": 0
         },
+        "plan-roadmap": {
+          "decisions_validate": 1,
+          "openspec_list": 1,
+          "openspec_status": 0,
+          "openspec_validate": 0,
+          "total": 2
+        },
         "plan-waves": {
           "decisions_validate": 2,
           "openspec_list": 5,
@@ -501,8 +625,8 @@
         }
       },
       "totals": {
-        "decisions_validate": 8,
-        "openspec_list": 6,
+        "decisions_validate": 9,
+        "openspec_list": 7,
         "openspec_status": 3,
         "openspec_validate": 15
       }

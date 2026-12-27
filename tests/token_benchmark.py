@@ -430,6 +430,94 @@ _CONFIGURE_MODELS_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], .
     ),
 )
 
+_PLAN_ROADMAP_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (
+    (
+        "explore_first_gate_and_no_reprint",
+        (
+            ("Explore-First Gate header", re.compile(r"Explore-First\s+Gate", re.IGNORECASE)),
+            ("openspec-explore default", re.compile(r"openspec-explore")),
+            ("fast-path exception", re.compile(r"fast-path", re.IGNORECASE)),
+            ("confirmation stop", re.compile(r"STOP\s+for\s+confirmation", re.IGNORECASE)),
+            (
+                "native interactive question tool preference",
+                re.compile(r"ask_question[^\n]*AskUserQuestion[^\n]*question[^\n]*request_user_input"),
+            ),
+            ("plain-text fallback", re.compile(r"plain-text\s+fallback", re.IGNORECASE)),
+            ("post-alignment non-echo rule", _NO_REPRINT_RE),
+        ),
+    ),
+    (
+        "roadmap_cli_and_hard_stop",
+        (
+            ("roadmap.py / $ROADMAP_CLI reference", re.compile(r"(?:roadmap\.py|\$ROADMAP_CLI)")),
+            ("init subcommand", re.compile(r"\binit\b")),
+            ("show subcommand", re.compile(r"\bshow\b")),
+            ("parking-lot subcommand", re.compile(r"\bparking-lot\b")),
+            ("render subcommand", re.compile(r"\brender\b")),
+            ("validate --strict subcommand", re.compile(r"\bvalidate\b[^\n]*--strict")),
+            ("milestone subcommand group", re.compile(r"\bmilestone\b")),
+            ("epic subcommand group", re.compile(r"\bepic\b")),
+            ("HARD STOP trigger", re.compile(r"HARD STOP", re.IGNORECASE)),
+            ("never hand-edit YAML bypass", re.compile(r"Never\s+hand-edit\s+`?roadmap\.yaml`?", re.IGNORECASE)),
+            ("invalid YAML diagnostic", re.compile(r"malformed\s+YAML|invalid\s+active\s+YAML", re.IGNORECASE)),
+        ),
+    ),
+    (
+        "parking_lot_active_force_guard",
+        (
+            ("Parking Lot workflow", re.compile(r"Parking\s+Lot", re.IGNORECASE)),
+            ("parking_log provenance", re.compile(r"\bparking_log\b")),
+            ("milestone park active guard", re.compile(r"milestone\s+park\b[^\n]*active", re.IGNORECASE)),
+            ("epic park active guard", re.compile(r"epic\s+park\b[^\n]*active", re.IGNORECASE)),
+            (
+                "--force --reason explicit confirmation guard",
+                re.compile(r"--force\s+--reason[^\n]*explicit\s+user\s+confirmation", re.IGNORECASE),
+            ),
+            ("milestone unpark command", re.compile(r"\bmilestone\s+unpark\b")),
+            ("epic unpark command", re.compile(r"\bepic\s+unpark\b")),
+        ),
+    ),
+    (
+        "general_decision_tracking",
+        (
+            ("decisions.py / $DECISIONS_CLI reference", re.compile(r"(?:decisions\.py|\$DECISIONS_CLI)")),
+            ("--general flag", re.compile(r"--general\b")),
+            ("openspec/decisions/_general/ path", re.compile(r"openspec/decisions/_general/")),
+            (
+                "decisions.py validate --all --strict",
+                re.compile(r"(?:decisions\.py|\$DECISIONS_CLI)\s+validate\b[^\n]*--all[^\n]*--strict"),
+            ),
+        ),
+    ),
+    (
+        "commit_plan_approval_and_no_reprint",
+        (
+            ("Commit Plan requirement", re.compile(r"Commit Plan")),
+            (
+                "openspec/ scope discipline",
+                re.compile(r"only\s+`?openspec/roadmap/`?\s+and\s+`?openspec/decisions/_general/`?", re.IGNORECASE),
+            ),
+            (
+                "mandatory approval before git commit",
+                re.compile(
+                    r"Never\s+run\s+(?:`?git\s+add`?\s+or\s+)?`?git\s+commit`?[^\n]*approv",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "conditional plan-waves chaining option",
+                re.compile(r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*plan-waves\s*for\s*<RE-ID>"),
+            ),
+            (
+                "final-commit fallback without chaining",
+                re.compile(r"\(Recommended\)\s*Approve\s*and\s*commit\s*locally"),
+            ),
+            ("leave uncommitted terminal option", re.compile(r"Leave\s+changes\s+uncommitted\s+for\s+now")),
+            ("post-approval no-reprint rule", _NO_REPRINT_RE),
+        ),
+    ),
+)
+
 
 def estimate_tokens(text: str) -> int:
     """Estimate token count deterministically using calibrated stdlib regex chunking."""
@@ -917,11 +1005,12 @@ def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> 
 
 
 def evaluate_effectiveness_invariants(skill_texts: dict[str, str]) -> dict[str, Any]:
-    """Verify mandatory workflow safety and clarity anchors across apply-flow, plan-waves, and configure-models."""
+    """Verify mandatory workflow safety and clarity anchors across apply-flow, plan-waves, configure-models, and plan-roadmap."""
     anchor_suites = {
         "apply-flow": _APPLY_FLOW_ANCHORS,
         "plan-waves": _PLAN_WAVES_ANCHORS,
         "configure-models": _CONFIGURE_MODELS_ANCHORS,
+        "plan-roadmap": _PLAN_ROADMAP_ANCHORS,
     }
 
     skills_out: dict[str, Any] = {}
