@@ -1,0 +1,9 @@
+# Tasks
+
+## 1. Zero-Dependency `roadmap.py` CLI & Unit Tests
+
+- [x] 1.1 Implement stdlib YAML parser/serializer (with `file:line` error diagnostics and special-character escaping), `openspec/` root discovery (`--openspec-dir`), schema constants (`version: 1`, flat `milestones`, `epics`, `parking_log`), and atomic write helpers in `skills/plan-roadmap/scripts/roadmap.py`.
+- [x] 1.2 Implement deterministic `ROADMAP.md` renderer (Vision & Non-Goals, Milestone Summary table, per-Milestone `RE-*` tables with status badges/linked changes/`depends_on`, `## Parking Lot` provenance table, and `## Parking Log` history table) and core subcommands `init`, `show`, `parking-lot [--history]`, and `render` with `--json` support.
+- [x] 1.3 Implement namespaced `milestone` (`add`, `update`, `status`, `park`, `unpark`) and `epic` (`add`, `update`, `move`, `park`, `unpark`, `link`, `complete`) subcommands enforcing state machines, `--force --reason` active-item guards, milestone-park cascade to non-done child epics, append-only `parking_log`, and idempotent `epic complete --change <slug>`.
+- [x] 1.4 Implement `validate [--strict]` checking schema/field integrity, unique `M-*`/`RE-*` IDs, milestone-vs-epic status consistency, acyclic `depends_on` DAGs (both milestones and epics), `depends_on -> parked` warning (non-strict) vs. error (`--strict`), live interlinks against `openspec/changes/` and `openspec/changes/archive/`, and byte-exact `ROADMAP.md` freshness.
+- [x] 1.5 Write comprehensive unit and CLI subprocess tests in `skills/plan-roadmap/scripts/test_roadmap.py` covering YAML round-trip/escaping/errors, all subcommands (`--json` & text), `--force --reason` guards, milestone cascade park + unpark + `parking_log`, `link`/`complete`, cycle detection, interlink checks, `ROADMAP.md` determinism/freshness, and verify `python3 -m unittest discover -s skills/plan-roadmap/scripts -p 'test_*.py' -v` exits 0 cleanly.
