@@ -229,3 +229,10 @@ Wave 2 (`epic-4-flow-restructure-wave-2-plan-roadmap`) SHALL decompose into thre
 #### Scenario: User-facing change updates per-topic manual and is verified by Step 3
 - **WHEN** `docs.capture` is `implicit` (or confirmed under `ask`) and a change alters user-facing commands, workflows, or configuration
 - **THEN** Step 2 dispatches a `writer_band` subagent to update affected topic pages and `index_file` under `manual_dir` following `template_path`, and the Step 3 independent verifier audits the manual against the real diff and tests before issuing `VERDICT: PASS`
+
+### Requirement: Wave 3 Atomic Phase Decomposition for User Manual Docs
+Wave 3 (`epic-4-flow-restructure-wave-3-user-manual-docs`) SHALL decompose into three sequential, independently testable Tier 3 phases carrying the `epic-4-flow-restructure-wave-3` prefix verbatim: `epic-4-flow-restructure-wave-3-phase-1-flow-config-cli-and-tests`, `epic-4-flow-restructure-wave-3-phase-2-apply-flow-user-manual-step`, and `epic-4-flow-restructure-wave-3-phase-3-benchmarks-and-plugin-sync`.
+
+#### Scenario: Wave 3 scaffolds three proposal-only phase handoffs
+- **WHEN** Wave 3 Tier 2 planning completes
+- **THEN** all three `epic-4-flow-restructure-wave-3-phase-<P>-<slug>` directories exist as proposal-only handoffs (`isPlanningComplete: false`) with Phase 2 depending on Phase 1 and Phase 3 depending on Phase 2
