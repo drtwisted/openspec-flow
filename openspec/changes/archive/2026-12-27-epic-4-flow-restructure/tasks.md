@@ -8,7 +8,7 @@
 
 - [x] 2.1 Investigate and plan Wave 1 (`epic-4-flow-restructure-wave-1-apply-flow`) via `plan-waves` Tier 2: resolve Wave 1 Open Questions, author Wave 1 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-4-flow-restructure-wave-1-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-4-flow-restructure-wave-1-apply-flow --strict`
 - [x] 2.2 Investigate and plan Wave 2 (`epic-4-flow-restructure-wave-2-plan-roadmap`) via `plan-waves` Tier 2 after Wave 1 settles `skills/apply-flow/`: resolve Wave 2 Open Questions, author Wave 2 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-4-flow-restructure-wave-2-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-4-flow-restructure-wave-2-plan-roadmap --strict`
-- [ ] 2.3 Investigate and plan Wave 3 (`epic-4-flow-restructure-wave-3-user-manual-docs`) via `plan-waves` Tier 2 after Wave 1 settles `skills/apply-flow/`: resolve Wave 3 Open Questions, author Wave 3 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-4-flow-restructure-wave-3-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-4-flow-restructure-wave-3-user-manual-docs --strict`
+- [x] 2.3 Investigate and plan Wave 3 (`epic-4-flow-restructure-wave-3-user-manual-docs`) via `plan-waves` Tier 2 after Wave 1 settles `skills/apply-flow/`: resolve Wave 3 Open Questions, author Wave 3 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-4-flow-restructure-wave-3-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-4-flow-restructure-wave-3-user-manual-docs --strict`
 
 ## Workflow follow-up
 
