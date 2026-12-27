@@ -70,7 +70,7 @@ Both `apply-flow` and `plan-waves` SHALL require recording every substantive pla
 - **THEN** the verifier MUST execute strict decision validation on the change and verify that key planning, dispatch, implementation, and human decisions are recorded before returning `VERDICT: PASS`
 
 ### Requirement: Sibling Skill Synchronization
-`plan-waves` SHALL stay synchronized with `apply-flow` via a concise Tier 3 summary (policy routing, autonomous gates, split Step 4 reporting), record Tier 1/2 decisions via `skills/apply-flow/scripts/decisions.py`, avoid reprinting confirmed plans across interactive gates, and share the epic-scoped naming contract.
+`plan-waves` SHALL stay synchronized with `apply-flow` via a concise Tier 3 summary (policy routing, autonomous gates, split Step 4 reporting) and with `plan-roadmap` via optional Tier 0 roadmap link/complete hooks, record Tier 1/2 decisions via `skills/apply-flow/scripts/decisions.py`, avoid reprinting confirmed plans across interactive gates, and share the epic-scoped naming contract.
 
 #### Scenario: Tier 1 and Tier 2 planning records decisions via shared utility
 - **WHEN** an agent runs Tier 1 Epic planning or Tier 2 Wave planning using `plan-waves`
@@ -200,3 +200,14 @@ Wave 1 (`epic-4-flow-restructure-wave-1-apply-flow`) SHALL decompose into two se
 #### Scenario: Wave 1 scaffolds two proposal-only phase handoffs
 - **WHEN** Wave 1 Tier 2 planning completes
 - **THEN** `epic-4-flow-restructure-wave-1-phase-1-skill-rename-and-generalization` and `epic-4-flow-restructure-wave-1-phase-2-benchmarks-manifests-and-specs` exist as proposal-only handoffs (`isPlanningComplete: false`) with Phase 2 depending on Phase 1
+
+### Requirement: Optional Roadmap Link and Completion Hooks in Plan-Waves
+`skills/plan-waves/SKILL.md` SHALL integrate optionally with `skills/plan-roadmap/scripts/roadmap.py` so Tier 1 links promoted `RE-*` items via `roadmap.py epic link <RE-ID> --change <epic>` and Tier 2 epic archival runs `roadmap.py epic complete --change <epic>`, while silently no-oping whenever `openspec/roadmap/roadmap.yaml` does not exist.
+
+#### Scenario: Repository with roadmap links and completes RE-epic automatically across Tiers 1 and 2
+- **WHEN** `plan-waves` promotes a roadmap epic `RE-001` into `epic-5-auth` in Tier 1 and later archives `epic-5-auth` upon completing its final wave in Tier 2
+- **THEN** `plan-waves` runs `roadmap.py epic link RE-001 --change epic-5-auth` in Tier 1, runs `roadmap.py epic complete --change epic-5-auth` upon epic archival in Tier 2, and validates via `roadmap.py validate --strict`
+
+#### Scenario: Repository without roadmap runs plan-waves with zero roadmap noise
+- **WHEN** `plan-waves` runs in a repository where `openspec/roadmap/roadmap.yaml` is absent
+- **THEN** `plan-waves` skips all `roadmap.py` invocations silently and executes Tier 1 and Tier 2 identically to standalone epic/wave workflows
