@@ -60,6 +60,17 @@ def _create_temp_plugin_repo(tmp_dir: Path, *, version: str = "0.1.0") -> Path:
         encoding="utf-8",
     )
 
+    pr_scripts = root / "skills" / "plan-roadmap" / "scripts"
+    pr_scripts.mkdir(parents=True, exist_ok=True)
+    (pr_scripts / "test_pr_smoke.py").write_text(
+        "import unittest\n\nclass PrSmokeTest(unittest.TestCase):\n    def test_ok(self):\n        self.assertEqual(2, 2)\n",
+        encoding="utf-8",
+    )
+    (root / "skills" / "plan-roadmap" / "SKILL.md").write_text(
+        "---\nname: plan-roadmap\ndescription: Use when running plan-roadmap stub tests.\n---\n\n# Plan Roadmap\n\nBody.\n",
+        encoding="utf-8",
+    )
+
     aw_scripts = root / "skills" / "apply-flow" / "scripts"
     aw_scripts.mkdir(parents=True, exist_ok=True)
     (aw_scripts / "test_aw_smoke.py").write_text(
@@ -367,6 +378,7 @@ class WorkflowAndCodexHygieneTestCase(unittest.TestCase):
             "git diff --exit-code",
             "scripts/validate_plugin.py --root . --strict",
             "scripts/package_codex.py --root . --check",
+            "skills/plan-roadmap/scripts",
             "skills/apply-flow/scripts",
             "openspec-flow-codex-v${VERSION}.zip",
             "openspec-flow-codex-v${VERSION}.tar.gz",
