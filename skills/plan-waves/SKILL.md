@@ -48,9 +48,10 @@ Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with ma
 | TIER 3 — PHASE EXECUTION (apply-flow)                                      |
 |  Step 0 [Neon]: Explore Gate (auto/explore) + decisions -> validate Phase  |
 |  Step 1 [Policy]: Hybrid Plan -> model_policy.py -> openspec apply + check |
-|  Step 2 [Neon+]: Verifier floor + `decisions.py validate` -> `VERDICT: PASS`|
-|  Step 3: Sync/archive Phase + `decisions.py sync` -> tick/archive Wave     |
-|  Step 4: Simple -> auto-commit (Plan+digest) | else approve -> SHAs, no    |
+|  Step 2 [Policy]: User's Manual Sync (`flow_config.py`, `writer_band`)     |
+|  Step 3 [Neon+]: Verifier floor + `Manual:` + `decisions.py` -> PASS       |
+|  Step 4: Sync/archive Phase + `decisions.py sync` -> tick/archive Wave     |
+|  Step 5: Simple -> auto-commit (Plan+digest) | else approve -> SHAs, no    |
 |    reprint                                                                 |
 +============================================================================+
         |                                                           |   |
