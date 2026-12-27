@@ -59,7 +59,7 @@ _SYNTHETIC_STAGES = (
 )
 
 # Anchor rules for Effectiveness-First verification (D-005).
-_APPLY_WAVE_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (
+_APPLY_FLOW_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (
     (
         "explore_first_gate",
         (
@@ -300,7 +300,7 @@ _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
     (
         "tier_3_split_step_4_sync",
         (
-            ("Tier 3 apply-wave summary", re.compile(r"TIER\s*3[^\n]*apply-wave", re.IGNORECASE)),
+            ("Tier 3 apply-flow summary", re.compile(r"TIER\s*3[^\n]*apply-flow", re.IGNORECASE)),
             (
                 "Tier 3 Step 4 split auto-commit vs approve",
                 re.compile(r"Step\s*4:\s*Simple[^\n]*auto-commit[^\n]*approve", re.IGNORECASE),
@@ -575,7 +575,7 @@ def analyze_surface_1_skills(root: Path) -> tuple[dict[str, Any], dict[str, str]
             }
         )
 
-    set_apply = skill_shingle_sets.get("apply-wave", set())
+    set_apply = skill_shingle_sets.get("apply-flow", set())
     set_plan = skill_shingle_sets.get("plan-waves", set())
     shared_shingles = len(set_apply & set_plan)
     union_shingles = len(set_apply | set_plan)
@@ -595,9 +595,9 @@ def analyze_surface_1_skills(root: Path) -> tuple[dict[str, Any], dict[str, str]
 
 
 def _load_decisions_module(root: Path) -> Any:
-    candidate = root / "skills" / "apply-wave" / "scripts" / "decisions.py"
+    candidate = root / "skills" / "apply-flow" / "scripts" / "decisions.py"
     if not candidate.is_file():
-        candidate = Path(__file__).resolve().parent.parent / "skills" / "apply-wave" / "scripts" / "decisions.py"
+        candidate = Path(__file__).resolve().parent.parent / "skills" / "apply-flow" / "scripts" / "decisions.py"
     if not candidate.is_file():
         raise FileNotFoundError(f"Could not locate decisions.py at {candidate}")
     spec = importlib.util.spec_from_file_location("_bench_decisions", candidate)
@@ -771,7 +771,7 @@ def _build_simulated_verifier_payloads() -> tuple[str, str]:
 
 def analyze_surface_3_subagents(skill_sections: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     """Measure Surface 3 (Step 1/Step 2 contract sizes and simulated PASS/FAIL payloads)."""
-    apply_sections = skill_sections.get("apply-wave", [])
+    apply_sections = skill_sections.get("apply-flow", [])
     step_1_sec = _find_section(apply_sections, re.compile(r"^Step\s+1\b", re.IGNORECASE))
     step_2_sec = _find_section(apply_sections, re.compile(r"^Step\s+2\b", re.IGNORECASE))
 
@@ -831,7 +831,7 @@ def _slice_between(
 
 def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     """Measure Surface 4 (interactive stop/approval gates and no-reprint coverage)."""
-    apply_sections = skill_sections.get("apply-wave", [])
+    apply_sections = skill_sections.get("apply-flow", [])
     plan_sections = skill_sections.get("plan-waves", [])
 
     step_0 = _find_section(apply_sections, re.compile(r"^Step\s+0\b", re.IGNORECASE))
@@ -850,9 +850,9 @@ def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> 
             re.compile(r"Explore-First Gate", re.IGNORECASE),
             re.compile(r"^\s*4\.\s+\*\*If\s+`?isPlanningComplete", re.IGNORECASE),
         )
-        gate_specs.append(("apply-wave:step_0_explore_first_gate", "skills/apply-wave/SKILL.md", found, chunk))
+        gate_specs.append(("apply-flow:step_0_explore_first_gate", "skills/apply-flow/SKILL.md", found, chunk))
     else:
-        gate_specs.append(("apply-wave:step_0_explore_first_gate", "skills/apply-wave/SKILL.md", False, ""))
+        gate_specs.append(("apply-flow:step_0_explore_first_gate", "skills/apply-flow/SKILL.md", False, ""))
 
     if step_1 is not None:
         found, chunk = _slice_between(
@@ -860,14 +860,14 @@ def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> 
             re.compile(r"Pre-Step\s+1", re.IGNORECASE),
             re.compile(r"^\s*2\.\s+\*\*Dispatch\b", re.IGNORECASE),
         )
-        gate_specs.append(("apply-wave:pre_step_1_execution_plan_gate", "skills/apply-wave/SKILL.md", found, chunk))
+        gate_specs.append(("apply-flow:pre_step_1_execution_plan_gate", "skills/apply-flow/SKILL.md", found, chunk))
     else:
-        gate_specs.append(("apply-wave:pre_step_1_execution_plan_gate", "skills/apply-wave/SKILL.md", False, ""))
+        gate_specs.append(("apply-flow:pre_step_1_execution_plan_gate", "skills/apply-flow/SKILL.md", False, ""))
 
     if step_4 is not None:
-        gate_specs.append(("apply-wave:step_4_commit_plan_gate", "skills/apply-wave/SKILL.md", True, step_4["text"]))
+        gate_specs.append(("apply-flow:step_4_commit_plan_gate", "skills/apply-flow/SKILL.md", True, step_4["text"]))
     else:
-        gate_specs.append(("apply-wave:step_4_commit_plan_gate", "skills/apply-wave/SKILL.md", False, ""))
+        gate_specs.append(("apply-flow:step_4_commit_plan_gate", "skills/apply-flow/SKILL.md", False, ""))
 
     if plan_explore is not None:
         gate_specs.append(("plan-waves:tier_1_2_explore_first_gate", "skills/plan-waves/SKILL.md", True, plan_explore["text"]))
@@ -917,9 +917,9 @@ def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> 
 
 
 def evaluate_effectiveness_invariants(skill_texts: dict[str, str]) -> dict[str, Any]:
-    """Verify mandatory workflow safety and clarity anchors across apply-wave, plan-waves, and configure-models."""
+    """Verify mandatory workflow safety and clarity anchors across apply-flow, plan-waves, and configure-models."""
     anchor_suites = {
-        "apply-wave": _APPLY_WAVE_ANCHORS,
+        "apply-flow": _APPLY_FLOW_ANCHORS,
         "plan-waves": _PLAN_WAVES_ANCHORS,
         "configure-models": _CONFIGURE_MODELS_ANCHORS,
     }

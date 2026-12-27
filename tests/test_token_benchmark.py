@@ -7,6 +7,7 @@ import copy
 import json
 import math
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -109,7 +110,7 @@ class FourSurfacesTestCase(unittest.TestCase):
     def test_surface_1_skills_and_references(self) -> None:
         s1 = self.report["surface_1_skills"]
         paths = [f["path"] for f in s1["files"]]
-        self.assertIn("skills/apply-wave/SKILL.md", paths)
+        self.assertIn("skills/apply-flow/SKILL.md", paths)
         self.assertIn("skills/plan-waves/SKILL.md", paths)
         self.assertIn("skills/configure-models/SKILL.md", paths)
         self.assertGreater(s1["total_bytes"], 0)
@@ -128,7 +129,7 @@ class FourSurfacesTestCase(unittest.TestCase):
             )
 
         # Verify fenced ## headings are NOT split into sections
-        apply_entry = next(f for f in s1["files"] if f["skill"] == "apply-wave")
+        apply_entry = next(f for f in s1["files"] if f["skill"] == "apply-flow")
         headings = [sec["heading"] for sec in apply_entry["sections"]]
         self.assertNotIn("📦 Commit Plan", headings)
 
@@ -136,12 +137,12 @@ class FourSurfacesTestCase(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             shutil.copytree(REPO_ROOT / "skills", tmp_root / "skills")
-            ref_file = tmp_root / "skills" / "apply-wave" / "references" / "guide.md"
+            ref_file = tmp_root / "skills" / "apply-flow" / "references" / "guide.md"
             ref_file.parent.mkdir(parents=True, exist_ok=True)
             ref_file.write_text("# Reference Guide\n\n## Details\nSome detail.\n", encoding="utf-8")
             ref_report = tb.run_benchmark(tmp_root)
             ref_paths = [f["path"] for f in ref_report["surface_1_skills"]["files"]]
-            self.assertIn("skills/apply-wave/references/guide.md", ref_paths)
+            self.assertIn("skills/apply-flow/references/guide.md", ref_paths)
 
     def test_surface_2_cli_monotonic_and_lifecycle_counts(self) -> None:
         s2 = self.report["surface_2_cli"]
@@ -194,9 +195,9 @@ class FourSurfacesTestCase(unittest.TestCase):
         self.assertEqual(s4["total_gates"], 5)
         gates_by_name = {g["name"]: g for g in s4["gates"]}
         for name in (
-            "apply-wave:step_0_explore_first_gate",
-            "apply-wave:pre_step_1_execution_plan_gate",
-            "apply-wave:step_4_commit_plan_gate",
+            "apply-flow:step_0_explore_first_gate",
+            "apply-flow:pre_step_1_execution_plan_gate",
+            "apply-flow:step_4_commit_plan_gate",
             "plan-waves:tier_1_2_explore_first_gate",
             "plan-waves:tier_1_2_commit_plan_gate",
         ):
@@ -300,8 +301,8 @@ class BaselineAndRegressionGateTestCase(unittest.TestCase):
             p_write = self._run_cli("--root", str(tmp_root), "--write-baseline", str(baseline_path))
             self.assertEqual(p_write.returncode, 0, msg=p_write.stderr)
 
-            # Add >10% bloat to apply-wave/SKILL.md while keeping invariants intact
-            apply_md = tmp_root / "skills" / "apply-wave" / "SKILL.md"
+            # Add >10% bloat to apply-flow/SKILL.md while keeping invariants intact
+            apply_md = tmp_root / "skills" / "apply-flow" / "SKILL.md"
             original = apply_md.read_text(encoding="utf-8")
             bloat = "\n" + ("extra verbose explanatory prose sentence for regression testing. " * 250) + "\n"
             apply_md.write_text(original + bloat, encoding="utf-8")
@@ -327,30 +328,30 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         import re
 
         mutations = [
-            ("skills/apply-wave/SKILL.md", r"Explore(?:-First)?\s+Gate", "Planning Check", "apply-wave:explore_first_gate"),
-            ("skills/apply-wave/SKILL.md", r"\bHydrogen\b", "WorkerModel", "apply-wave:model_tier_policy"),
-            ("skills/apply-wave/SKILL.md", r"(?:model_policy\.py|\$POLICY_CLI)", "policy_tool", "apply-wave:model_tier_policy"),
-            ("skills/apply-wave/SKILL.md", r"flash_lite[^\n]*flash[^\n]*pro[^\n]*inherit", "fallback_tier", "apply-wave:model_tier_policy"),
-            ("skills/apply-wave/SKILL.md", r"VERDICT:\s*FAIL", "VERDICT: DONE", "apply-wave:step_2_independent_verdict"),
-            ("skills/apply-wave/SKILL.md", r"(?:decisions\.py|\$DECISIONS_CLI)\s+sync", "decisions.py noop", "apply-wave:step_3_archive_and_decision_sync"),
-            ("skills/apply-wave/SKILL.md", r"openspec/model-policy\.yaml", "policy.yaml", "apply-wave:step_4_commit_denylist_and_no_reprint"),
-            ("skills/apply-wave/SKILL.md", tb._NO_REPRINT_RE.pattern, "always summarize", "apply-wave:step_4_commit_denylist_and_no_reprint"),
-            ("skills/apply-wave/SKILL.md", r"requires_confirmation:\s*true", "auto_confirm", "apply-wave:pre_step_1_overlap_and_tier_stop"),
-            ("skills/apply-wave/SKILL.md", r"HARD STOP[^\n]*Execution Plan[^\n]*wait\s+for[^\n]*confirmation", "Proceed to dispatch", "apply-wave:pre_step_1_overlap_and_tier_stop"),
-            ("skills/apply-wave/SKILL.md", r"First-run onboarding gate[^\n]*configured:\s*false", "Onboarding check", "apply-wave:model_policy_onboarding_and_escalation"),
-            ("skills/apply-wave/SKILL.md", r"~/\.config/openspec-flow/model-policy\.yaml", "~/.policy.yaml", "apply-wave:model_policy_onboarding_and_escalation"),
-            ("skills/apply-wave/SKILL.md", r"strict\s+floor[^\n]*never\s+downgrade|Floor\s*\(never\s+downgraded\)", "best effort", "apply-wave:model_policy_onboarding_and_escalation"),
-            ("skills/apply-wave/SKILL.md", r"next_band[^\n]*after\s+`?1`?\s+fail", "same_band", "apply-wave:model_policy_onboarding_and_escalation"),
-            ("skills/apply-wave/SKILL.md", r"-\s*\*\*Post-alignment non-echo:\*\*[^\n]*", "- Proceed to authoring.", "apply-wave:step_0_explore_first_gate"),
-            ("skills/apply-wave/SKILL.md", r"-\s*\*\*Post-confirmation non-echo:\*\*[^\n]*", "- Dispatch directly.", "apply-wave:pre_step_1_execution_plan_gate"),
-            ("skills/apply-wave/SKILL.md", r"[^\n]*(?:missing|broken)[^\n]*openspec[^\n]*", "openspec fallback", "apply-wave:broken_cli_hard_stops"),
-            ("skills/apply-wave/SKILL.md", r"5-field\s+return", "summary return", "apply-wave:step_1_2_path_referenced_handoff"),
-            ("skills/apply-wave/SKILL.md", r"\[GAP-k\]", "gap item", "apply-wave:step_2_asymmetric_verifier_and_full_reverify"),
-            ("skills/apply-wave/SKILL.md", r"full-suite[^\n]*non-delta-only", "delta-only", "apply-wave:step_2_asymmetric_verifier_and_full_reverify"),
-            ("skills/apply-wave/SKILL.md", r"ask_question[^\n]*request_user_input", "free-text prompt", "apply-wave:interactive_gate_prompting"),
-            ("skills/apply-wave/SKILL.md", r"plain-text\s+fallback", "picker only", "apply-wave:interactive_gate_prompting"),
-            ("skills/apply-wave/SKILL.md", r"Terminal actions only", "Free-form options", "apply-wave:interactive_gate_prompting"),
-            ("skills/apply-wave/SKILL.md", r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*<next-change>", "Approve commit only", "apply-wave:conditional_commit_plan_chaining"),
+            ("skills/apply-flow/SKILL.md", r"Explore(?:-First)?\s+Gate", "Planning Check", "apply-flow:explore_first_gate"),
+            ("skills/apply-flow/SKILL.md", r"\bHydrogen\b", "WorkerModel", "apply-flow:model_tier_policy"),
+            ("skills/apply-flow/SKILL.md", r"(?:model_policy\.py|\$POLICY_CLI)", "policy_tool", "apply-flow:model_tier_policy"),
+            ("skills/apply-flow/SKILL.md", r"flash_lite[^\n]*flash[^\n]*pro[^\n]*inherit", "fallback_tier", "apply-flow:model_tier_policy"),
+            ("skills/apply-flow/SKILL.md", r"VERDICT:\s*FAIL", "VERDICT: DONE", "apply-flow:step_2_independent_verdict"),
+            ("skills/apply-flow/SKILL.md", r"(?:decisions\.py|\$DECISIONS_CLI)\s+sync", "decisions.py noop", "apply-flow:step_3_archive_and_decision_sync"),
+            ("skills/apply-flow/SKILL.md", r"openspec/model-policy\.yaml", "policy.yaml", "apply-flow:step_4_commit_denylist_and_no_reprint"),
+            ("skills/apply-flow/SKILL.md", tb._NO_REPRINT_RE.pattern, "always summarize", "apply-flow:step_4_commit_denylist_and_no_reprint"),
+            ("skills/apply-flow/SKILL.md", r"requires_confirmation:\s*true", "auto_confirm", "apply-flow:pre_step_1_overlap_and_tier_stop"),
+            ("skills/apply-flow/SKILL.md", r"HARD STOP[^\n]*Execution Plan[^\n]*wait\s+for[^\n]*confirmation", "Proceed to dispatch", "apply-flow:pre_step_1_overlap_and_tier_stop"),
+            ("skills/apply-flow/SKILL.md", r"First-run onboarding gate[^\n]*configured:\s*false", "Onboarding check", "apply-flow:model_policy_onboarding_and_escalation"),
+            ("skills/apply-flow/SKILL.md", r"~/\.config/openspec-flow/model-policy\.yaml", "~/.policy.yaml", "apply-flow:model_policy_onboarding_and_escalation"),
+            ("skills/apply-flow/SKILL.md", r"strict\s+floor[^\n]*never\s+downgrade|Floor\s*\(never\s+downgraded\)", "best effort", "apply-flow:model_policy_onboarding_and_escalation"),
+            ("skills/apply-flow/SKILL.md", r"next_band[^\n]*after\s+`?1`?\s+fail", "same_band", "apply-flow:model_policy_onboarding_and_escalation"),
+            ("skills/apply-flow/SKILL.md", r"-\s*\*\*Post-alignment non-echo:\*\*[^\n]*", "- Proceed to authoring.", "apply-flow:step_0_explore_first_gate"),
+            ("skills/apply-flow/SKILL.md", r"-\s*\*\*Post-confirmation non-echo:\*\*[^\n]*", "- Dispatch directly.", "apply-flow:pre_step_1_execution_plan_gate"),
+            ("skills/apply-flow/SKILL.md", r"[^\n]*(?:missing|broken)[^\n]*openspec[^\n]*", "openspec fallback", "apply-flow:broken_cli_hard_stops"),
+            ("skills/apply-flow/SKILL.md", r"5-field\s+return", "summary return", "apply-flow:step_1_2_path_referenced_handoff"),
+            ("skills/apply-flow/SKILL.md", r"\[GAP-k\]", "gap item", "apply-flow:step_2_asymmetric_verifier_and_full_reverify"),
+            ("skills/apply-flow/SKILL.md", r"full-suite[^\n]*non-delta-only", "delta-only", "apply-flow:step_2_asymmetric_verifier_and_full_reverify"),
+            ("skills/apply-flow/SKILL.md", r"ask_question[^\n]*request_user_input", "free-text prompt", "apply-flow:interactive_gate_prompting"),
+            ("skills/apply-flow/SKILL.md", r"plain-text\s+fallback", "picker only", "apply-flow:interactive_gate_prompting"),
+            ("skills/apply-flow/SKILL.md", r"Terminal actions only", "Free-form options", "apply-flow:interactive_gate_prompting"),
+            ("skills/apply-flow/SKILL.md", r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*<next-change>", "Approve commit only", "apply-flow:conditional_commit_plan_chaining"),
             ("skills/plan-waves/SKILL.md", r"epic-<E>-<short-name>", "change-name", "plan-waves:naming_contract"),
             ("skills/plan-waves/SKILL.md", r"proposal-only", "full-spec", "plan-waves:proposal_only_handoffs"),
             ("skills/plan-waves/SKILL.md", r"--from-session", "--from-none", "plan-waves:decision_tracking_and_promotion"),
@@ -419,7 +420,7 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         inv = report["effectiveness_invariants"]
         self.assertTrue(inv["all_passed"], msg=inv["missing_anchors"])
         self.assertEqual(inv["total_checks"], 26)
-        for skill_name in ("apply-wave", "plan-waves"):
+        for skill_name in ("apply-flow", "plan-waves"):
             checks = {c["name"]: c for c in inv["skills"][skill_name]["checks"]}
             self.assertTrue(checks[f"{skill_name}:interactive_gate_prompting"]["passed"])
             self.assertTrue(checks[f"{skill_name}:conditional_commit_plan_chaining"]["passed"])
@@ -457,7 +458,7 @@ class TranscriptIngestionTestCase(unittest.TestCase):
             tmp_dir = Path(tmp)
             jsonl_path = tmp_dir / "session.jsonl"
             jsonl_lines = [
-                json.dumps({"role": "user", "content": "Implement phase 1 with apply-wave."}),
+                json.dumps({"role": "user", "content": "Implement phase 1 with apply-flow."}),
                 json.dumps(
                     {
                         "role": "assistant",
@@ -466,7 +467,7 @@ class TranscriptIngestionTestCase(unittest.TestCase):
                             {"name": "run_command", "arguments": "openspec status --change demo --json"},
                             {
                                 "name": "run_command",
-                                "arguments": "python3 skills/apply-wave/scripts/decisions.py add --change demo --mode unattended --actor agent --stage planning --title x --choice y --why z",
+                                "arguments": "python3 skills/apply-flow/scripts/decisions.py add --change demo --mode unattended --actor agent --stage planning --title x --choice y --why z",
                             },
                         ],
                     }
@@ -489,7 +490,7 @@ class TranscriptIngestionTestCase(unittest.TestCase):
                         "",
                         "## Assistant",
                         "Running `openspec list --json` and `openspec validate epic-1 --strict`.",
-                        "Recorded via `python3 skills/apply-wave/scripts/decisions.py promote --from-session s1 --to-change epic-1 --all`.",
+                        "Recorded via `python3 skills/apply-flow/scripts/decisions.py promote --from-session s1 --to-change epic-1 --all`.",
                     ]
                 )
                 + "\n",
@@ -527,6 +528,100 @@ class TranscriptIngestionTestCase(unittest.TestCase):
         proc = self._run_cli("--transcript", "/nonexistent/missing-transcript-log.jsonl")
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("Cannot read transcript", proc.stderr)
+
+
+_ACTIVE_STALE_REF_DIRS = (
+    "skills",
+    "scripts",
+    ".claude-plugin",
+    ".codex-plugin",
+    ".antigravity-plugin",
+    ".opencode",
+)
+_ACTIVE_STALE_REF_FILES = (
+    ".github/workflows/release.yml",
+    "README.md",
+    "agent-plugin.json",
+    "package.json",
+    "plugin.json",
+    "opencode.json",
+)
+_STALE_APPLY_WAVE_RE = re.compile(r"apply-wave", re.IGNORECASE)
+
+
+def find_stale_apply_wave_references(root: Path) -> list[str]:
+    """Scan active runtime, doc, CI, and manifest files for stale apply-wave references."""
+    hits: list[str] = []
+    candidates: list[Path] = []
+
+    for rel_dir in _ACTIVE_STALE_REF_DIRS:
+        dir_path = root / rel_dir
+        if not dir_path.is_dir():
+            continue
+        for file_path in sorted(dir_path.rglob("*"), key=lambda p: p.as_posix()):
+            if file_path.is_file() and "__pycache__" not in file_path.parts:
+                candidates.append(file_path)
+
+    for rel_file in _ACTIVE_STALE_REF_FILES:
+        file_path = root / rel_file
+        if file_path.is_file():
+            candidates.append(file_path)
+
+    for file_path in candidates:
+        try:
+            text = file_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        rel_posix = file_path.relative_to(root).as_posix()
+        for line_no, line in enumerate(text.splitlines(), 1):
+            if _STALE_APPLY_WAVE_RE.search(line):
+                hits.append(f"{rel_posix}:{line_no}: {line.strip()}")
+
+    return hits
+
+
+class StaleApplyWaveReferenceTestCase(unittest.TestCase):
+    def test_no_stale_apply_wave_references_in_active_files(self) -> None:
+        hits = find_stale_apply_wave_references(REPO_ROOT)
+        self.assertEqual(
+            hits,
+            [],
+            msg="Found stale apply-wave reference(s):\n" + "\n".join(hits),
+        )
+
+    def test_stale_reference_guard_catches_regression_and_ignores_history(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            active_file = tmp_root / "skills" / "demo" / "SKILL.md"
+            active_file.parent.mkdir(parents=True)
+            active_file.write_text("ok line\nuse apply-wave here\n", encoding="utf-8")
+
+            pycache_file = tmp_root / "scripts" / "__pycache__" / "cached.py"
+            pycache_file.parent.mkdir(parents=True)
+            pycache_file.write_text("apply-wave\n", encoding="utf-8")
+
+            archive_file = tmp_root / "openspec" / "changes" / "archive" / "old.md"
+            archive_file.parent.mkdir(parents=True)
+            archive_file.write_text("historical apply-wave\n", encoding="utf-8")
+
+            decisions_file = tmp_root / "openspec" / "decisions" / "D-001.md"
+            decisions_file.parent.mkdir(parents=True)
+            decisions_file.write_text("historical apply-wave\n", encoding="utf-8")
+
+            readme_file = tmp_root / "README.md"
+            readme_file.write_text("See APPLY-WAVE legacy doc\n", encoding="utf-8")
+
+            binary_file = tmp_root / "skills" / "demo" / "blob.bin"
+            binary_file.write_bytes(b"\xff\xfe\x00apply-wave")
+
+            hits = find_stale_apply_wave_references(tmp_root)
+            self.assertEqual(
+                hits,
+                [
+                    "skills/demo/SKILL.md:2: use apply-wave here",
+                    "README.md:1: See APPLY-WAVE legacy doc",
+                ],
+            )
 
 
 if __name__ == "__main__":
