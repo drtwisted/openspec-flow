@@ -435,7 +435,7 @@ def _run_verification_gates(root: Path, *, skip_tests: bool) -> None:
         raise RuntimeError("Codex package check failed.")
 
     if not skip_tests:
-        _run_unittest_suite(root, "skills/apply-wave/scripts")
+        _run_unittest_suite(root, "skills/apply-flow/scripts")
         _run_unittest_suite(root, "tests")
 
 

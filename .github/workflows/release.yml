@@ -45,7 +45,7 @@ jobs:
 
       - name: Run repository unit test suites
         run: |
-          python3 -m unittest discover -s skills/apply-wave/scripts -p 'test_*.py' -v
+          python3 -m unittest discover -s skills/apply-flow/scripts -p 'test_*.py' -v
           python3 -m unittest discover -s tests -p 'test_*.py' -v
 
       - name: Build deterministic Codex archives and checksums

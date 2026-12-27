@@ -60,14 +60,14 @@ def _create_temp_plugin_repo(tmp_dir: Path, *, version: str = "0.1.0") -> Path:
         encoding="utf-8",
     )
 
-    aw_scripts = root / "skills" / "apply-wave" / "scripts"
+    aw_scripts = root / "skills" / "apply-flow" / "scripts"
     aw_scripts.mkdir(parents=True, exist_ok=True)
     (aw_scripts / "test_aw_smoke.py").write_text(
         "import unittest\n\nclass AwSmokeTest(unittest.TestCase):\n    def test_ok(self):\n        self.assertEqual(1, 1)\n",
         encoding="utf-8",
     )
-    (root / "skills" / "apply-wave" / "SKILL.md").write_text(
-        "---\nname: apply-wave\ndescription: Use when running apply-wave stub tests.\n---\n\n# Apply Wave\n\nBody.\n",
+    (root / "skills" / "apply-flow" / "SKILL.md").write_text(
+        "---\nname: apply-flow\ndescription: Use when running apply-flow stub tests.\n---\n\n# Apply Flow\n\nBody.\n",
         encoding="utf-8",
     )
 
@@ -367,7 +367,7 @@ class WorkflowAndCodexHygieneTestCase(unittest.TestCase):
             "git diff --exit-code",
             "scripts/validate_plugin.py --root . --strict",
             "scripts/package_codex.py --root . --check",
-            "skills/apply-wave/scripts",
+            "skills/apply-flow/scripts",
             "openspec-flow-codex-v${VERSION}.zip",
             "openspec-flow-codex-v${VERSION}.tar.gz",
             "SHA256SUMS.txt",
