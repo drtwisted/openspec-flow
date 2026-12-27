@@ -12,7 +12,7 @@ description: >-
 
 ## Workflow Loop
 
-Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with mandatory decision tracking (`decisions.py` bundled in sibling `apply-flow`):
+Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with mandatory decision tracking (`decisions.py` bundled in sibling `apply-flow`) and optional Tier 0 `plan-roadmap` sync (`roadmap.py`, silent no-op when `openspec/roadmap/roadmap.yaml` is absent):
 
 ```text
 +=======================================================================+
@@ -147,7 +147,8 @@ Record every substantive explore, scope, architecture, and commit decision using
 4. **Scaffold Tier 2 Wave handoffs (proposal-only):**
    - For each wave, run `openspec new change <epic>-wave-<W>-<wave-slug>` and write **ONLY** `proposal.md` (plus `.openspec.yaml`). **Do NOT create `specs/`, `design.md`, `tasks.md`, or any `*-phase-*` directories yet.**
    - Include `## Why`, `## What Changes` (scope + `Handoff Output:` naming `<epic>-wave-<W>-phase-<P>-<phase-slug>`), `## Capabilities` (`### New` / `### Modified`), and `## Impact` (`openspec/changes/<epic>/`, `Depends on:`, `Consumed by:`, numbered **Open Questions to Investigate**).
-5. Mark Task `1.1` as `- [x]` in `openspec/changes/<epic>/tasks.md` and proceed to **Validation, Commit Plan & Handoff**.
+5. **Optional Tier 0 roadmap link:** If `openspec/roadmap/roadmap.yaml` exists and `<epic>` promotes an `RE-*` roadmap item, run `python3 <plan-roadmap-skill-dir>/scripts/roadmap.py epic link <RE-ID> --change <epic>` and `roadmap.py validate --strict` (silent no-op when `roadmap.yaml` is absent).
+6. Mark Task `1.1` as `- [x]` in `openspec/changes/<epic>/tasks.md` and proceed to **Validation, Commit Plan & Handoff**.
 
 ---
 
@@ -170,7 +171,7 @@ Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` 
    - Include `## Why`, `## What Changes` (concrete files, modules, tests, scripts), `## Capabilities`, and `## Impact` (`openspec/changes/<wave>/`, `Depends on:`, downstream consumers).
 5. **Update tracking & archive completed Epic:**
    - Mark Task `1.1` `- [x]` in `<wave>/tasks.md` (keep `2.1..2.K` `- [ ]`). If a parent epic exists, mark Wave `<W>` `- [x]` in `<epic>/tasks.md`.
-   - **If every task in `<epic>/tasks.md` is now `[x]`:** Run `openspec validate <epic> --strict`, sync `<epic>` specs cleanly (no leftover delta headers) and archive `<epic>` (`openspec-sync-specs` / `openspec-archive-change`, or `openspec archive <epic> --yes`), then run `$DECISIONS_CLI sync --change <epic>`.
+   - **If every task in `<epic>/tasks.md` is now `[x]`:** Run `openspec validate <epic> --strict`, sync `<epic>` specs cleanly (no leftover delta headers) and archive `<epic>` (`openspec-sync-specs` / `openspec-archive-change`, or `openspec archive <epic> --yes`), then run `$DECISIONS_CLI sync --change <epic>`. If `openspec/roadmap/roadmap.yaml` exists, also run `python3 <plan-roadmap-skill-dir>/scripts/roadmap.py epic complete --change <epic>` (no-op if unlinked) and `roadmap.py validate --strict`.
 6. Proceed to **Validation, Commit Plan & Handoff**.
 
 ---

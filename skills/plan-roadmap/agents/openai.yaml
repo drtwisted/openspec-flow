@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Roadmap"
+  short_description: "Initialize, curate, park, and conversationally replan Tier 0 product roadmaps in openspec/roadmap/."
+  default_prompt: "Use $plan-roadmap to inspect, update, or reprioritize the product roadmap."
