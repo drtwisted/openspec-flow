@@ -193,3 +193,10 @@ The `apply-flow` workflow SHALL detect whether the target change is a wave phase
 #### Scenario: Wave phase change preserves full parent-wave coordination
 - **WHEN** `apply-flow` executes a change matching `<wave-prefix>-phase-<P>-<phase-slug>`
 - **THEN** Step 0 resolves the parent wave and verifies `Depends on:` prerequisites, Step 3 ticks the phase in `<parent-wave>/tasks.md` and archives `<parent-wave>` on its final phase, and Step 4 offers next-change chaining when a concrete unblocked sibling phase or next wave exists
+
+### Requirement: Wave 1 Atomic Phase Decomposition for Apply-Flow Migration
+Wave 1 (`epic-4-flow-restructure-wave-1-apply-flow`) SHALL decompose into two sequential, independently testable Tier 3 phases carrying the `epic-4-flow-restructure-wave-1` prefix verbatim: `epic-4-flow-restructure-wave-1-phase-1-skill-rename-and-generalization` and `epic-4-flow-restructure-wave-1-phase-2-benchmarks-manifests-and-specs`.
+
+#### Scenario: Wave 1 scaffolds two proposal-only phase handoffs
+- **WHEN** Wave 1 Tier 2 planning completes
+- **THEN** `epic-4-flow-restructure-wave-1-phase-1-skill-rename-and-generalization` and `epic-4-flow-restructure-wave-1-phase-2-benchmarks-manifests-and-specs` exist as proposal-only handoffs (`isPlanningComplete: false`) with Phase 2 depending on Phase 1
