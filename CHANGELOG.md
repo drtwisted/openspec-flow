@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-27
+
+### Breaking Changes
+
+- **apply-flow:** rename apply-wave to apply-flow and support standalone changes (cda5779)
+
+### Added
+
+- **apply-flow:** integrate Steps 0-5 User's Manual sync and combined verification (0a02f29)
+- **apply-flow:** implement zero-dependency flow_config.py CLI (3d9269b)
+- **plan-roadmap:** add plan-roadmap skill and optional plan-waves roadmap hooks (8fcad61)
+- **plan-roadmap:** implement zero-dependency roadmap.py CLI (88f4880)
+
+### Documentation
+
+- **openspec:** sync Wave 3 phase decomposition to wave-execution-autonomy spec (8855048)
+- **openspec:** sync Steps 0-5 benchmark invariants to token-footprint-benchmarking spec (7aa57ed)
+- **openspec:** sync Steps 0-5 User's Manual workflow to wave-execution-autonomy spec (46f3fcb)
+- **openspec:** sync flow-config-and-user-manual capability to main specs (f561ce7)
+- **openspec:** sync flow-lifecycle-architecture capability to main specs (0d839fe)
+- **openspec:** plan epic-4-flow-restructure-wave-3-user-manual-docs (29a5e9e)
+- **openspec:** sync Wave 2 phase decomposition to wave-execution-autonomy spec (c0fe493)
+- **openspec:** sync plan-roadmap benchmark invariants to token-footprint-benchmarking spec (b69bb6c)
+- **openspec:** sync plan-roadmap skill and plan-waves hooks to main specs (ac63eda)
+- **openspec:** sync roadmap-planning-and-cli capability to main specs (e7db915)
+- **openspec:** plan epic-4-flow-restructure-wave-2-plan-roadmap (803e1aa)
+- **openspec:** sync Wave 1 phase decomposition to wave-execution-autonomy spec (1ba05ca)
+- **openspec:** sync token-footprint-benchmarking capability to main specs (53c4d1f)
+- **openspec:** sync apply-flow rename and standalone lifecycle to main specs (25e9616)
+- **openspec:** plan epic-4-flow-restructure (74f7858)
+
 ## [0.2.1] - 2026-12-24
 
 ### Added
