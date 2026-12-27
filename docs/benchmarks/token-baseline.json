@@ -3,7 +3,7 @@
     "all_passed": true,
     "failed_checks": 0,
     "missing_anchors": [],
-    "passed_checks": 31,
+    "passed_checks": 32,
     "skills": {
       "apply-flow": {
         "checks": [
@@ -65,6 +65,11 @@
           {
             "missing_patterns": [],
             "name": "apply-flow:conditional_commit_plan_chaining",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "apply-flow:flow_config_and_user_manual",
             "passed": true
           }
         ],
@@ -164,7 +169,7 @@
           },
           {
             "missing_patterns": [],
-            "name": "plan-waves:tier_3_split_step_4_sync",
+            "name": "plan-waves:tier_3_split_step_5_sync",
             "passed": true
           },
           {
@@ -181,21 +186,21 @@
         "passed": true
       }
     },
-    "total_checks": 31
+    "total_checks": 32
   },
   "schema_version": "1.0",
   "surface_1_skills": {
-    "cross_skill_overlap_ratio": 0.061428,
-    "cross_skill_shared_shingles": 401,
-    "cross_skill_union_shingles": 6528,
+    "cross_skill_overlap_ratio": 0.05653,
+    "cross_skill_shared_shingles": 403,
+    "cross_skill_union_shingles": 7129,
     "files": [
       {
-        "bytes": 29568,
-        "chars": 29472,
-        "est_tokens": 9809,
-        "intra_file_duplication_ratio": 0.053731,
+        "bytes": 34148,
+        "chars": 34052,
+        "est_tokens": 11346,
+        "intra_file_duplication_ratio": 0.068162,
         "kind": "skill",
-        "lines": 205,
+        "lines": 217,
         "path": "skills/apply-flow/SKILL.md",
         "sections": [
           {
@@ -207,12 +212,12 @@
             "words": 44
           },
           {
-            "bytes": 1803,
-            "chars": 1803,
-            "est_tokens": 576,
+            "bytes": 2048,
+            "chars": 2048,
+            "est_tokens": 665,
             "heading": "Overview",
-            "lines": 15,
-            "words": 240
+            "lines": 16,
+            "words": 268
           },
           {
             "bytes": 3091,
@@ -231,12 +236,12 @@
             "words": 154
           },
           {
-            "bytes": 1889,
-            "chars": 1885,
-            "est_tokens": 667,
+            "bytes": 1892,
+            "chars": 1888,
+            "est_tokens": 669,
             "heading": "Decision Tracking Policy (Mandatory Across All Steps)",
             "lines": 12,
-            "words": 200
+            "words": 201
           },
           {
             "bytes": 1042,
@@ -263,50 +268,58 @@
             "words": 380
           },
           {
-            "bytes": 2554,
-            "chars": 2550,
-            "est_tokens": 849,
-            "heading": "Step 2: Independent Task-Completion Verification (Hard Gate)",
+            "bytes": 3348,
+            "chars": 3348,
+            "est_tokens": 1123,
+            "heading": "Step 2: User's Manual Sync (`flow_config.py`)",
+            "lines": 10,
+            "words": 373
+          },
+          {
+            "bytes": 2930,
+            "chars": 2926,
+            "est_tokens": 968,
+            "heading": "Step 3: Independent Task-Completion Verification (Hard Gate)",
             "lines": 11,
-            "words": 325
+            "words": 368
           },
           {
             "bytes": 1164,
             "chars": 1162,
             "est_tokens": 409,
-            "heading": "Step 3: Sync Specs, Archive Change & Update Parent Wave (If Present)",
+            "heading": "Step 4: Sync Specs, Archive Change & Update Parent Wave (If Present)",
             "lines": 16,
             "words": 137
           },
           {
-            "bytes": 5840,
-            "chars": 5778,
-            "est_tokens": 1989,
-            "heading": "Step 4: Commit Plan Gate (Simple Auto-Commit vs. Mandatory Approval)",
+            "bytes": 6047,
+            "chars": 5985,
+            "est_tokens": 2062,
+            "heading": "Step 5: Commit Plan Gate (Simple Auto-Commit vs. Mandatory Approval)",
             "lines": 51,
-            "words": 708
+            "words": 723
           },
           {
-            "bytes": 2327,
-            "chars": 2317,
-            "est_tokens": 727,
+            "bytes": 2473,
+            "chars": 2463,
+            "est_tokens": 779,
             "heading": "Rationalizations to Reject",
             "lines": 13,
-            "words": 314
+            "words": 330
           },
           {
-            "bytes": 1223,
-            "chars": 1221,
-            "est_tokens": 376,
+            "bytes": 1478,
+            "chars": 1476,
+            "est_tokens": 455,
             "heading": "Red Flags \u2014 STOP Immediately",
-            "lines": 8,
-            "words": 162
+            "lines": 9,
+            "words": 195
           }
         ],
         "skill": "apply-flow",
-        "total_shingles": 4020,
-        "unique_shingles": 3901,
-        "words": 3662
+        "total_shingles": 4680,
+        "unique_shingles": 4493,
+        "words": 4171
       },
       {
         "bytes": 9514,
@@ -467,12 +480,12 @@
         "words": 1184
       },
       {
-        "bytes": 24011,
-        "chars": 23938,
-        "est_tokens": 8331,
-        "intra_file_duplication_ratio": 0.063816,
+        "bytes": 24089,
+        "chars": 24016,
+        "est_tokens": 8357,
+        "intra_file_duplication_ratio": 0.063593,
         "kind": "skill",
-        "lines": 242,
+        "lines": 243,
         "path": "skills/plan-waves/SKILL.md",
         "sections": [
           {
@@ -484,12 +497,12 @@
             "words": 61
           },
           {
-            "bytes": 3908,
-            "chars": 3900,
-            "est_tokens": 1335,
+            "bytes": 3986,
+            "chars": 3978,
+            "est_tokens": 1361,
             "heading": "Workflow Loop",
-            "lines": 54,
-            "words": 388
+            "lines": 55,
+            "words": 399
           },
           {
             "bytes": 1274,
@@ -581,18 +594,18 @@
           }
         ],
         "skill": "plan-waves",
-        "total_shingles": 3134,
-        "unique_shingles": 3028,
-        "words": 2840
+        "total_shingles": 3145,
+        "unique_shingles": 3039,
+        "words": 2851
       }
     ],
-    "total_bytes": 72444,
-    "total_chars": 72255,
-    "total_est_tokens": 24426,
-    "total_lines": 648
+    "total_bytes": 77102,
+    "total_chars": 76913,
+    "total_est_tokens": 25989,
+    "total_lines": 661
   },
   "surface_2_cli": {
-    "static_lifecycle_command_refs": 34,
+    "static_lifecycle_command_refs": 33,
     "static_lifecycle_commands": {
       "per_skill": {
         "apply-flow": {
@@ -617,15 +630,15 @@
           "total": 2
         },
         "plan-waves": {
-          "decisions_validate": 2,
+          "decisions_validate": 1,
           "openspec_list": 5,
           "openspec_status": 2,
           "openspec_validate": 7,
-          "total": 16
+          "total": 15
         }
       },
       "totals": {
-        "decisions_validate": 9,
+        "decisions_validate": 8,
         "openspec_list": 7,
         "openspec_status": 3,
         "openspec_validate": 15
@@ -694,22 +707,22 @@
     "synthetic_output_total_est_tokens": 4705
   },
   "surface_3_subagents": {
-    "contract_total_bytes": 5730,
-    "contract_total_est_tokens": 1902,
-    "pass_to_fail_ratio": 0.4613,
+    "contract_total_bytes": 9454,
+    "contract_total_est_tokens": 3144,
+    "pass_to_fail_ratio": 0.4783,
     "simulated_fail_payload": {
-      "bytes": 928,
-      "chars": 928,
-      "est_tokens": 310,
-      "lines": 11,
-      "words": 137
+      "bytes": 976,
+      "chars": 976,
+      "est_tokens": 322,
+      "lines": 12,
+      "words": 145
     },
     "simulated_pass_payload": {
-      "bytes": 405,
-      "chars": 405,
-      "est_tokens": 143,
-      "lines": 10,
-      "words": 63
+      "bytes": 443,
+      "chars": 443,
+      "est_tokens": 154,
+      "lines": 11,
+      "words": 67
     },
     "step_1_contract": {
       "bytes": 3176,
@@ -720,12 +733,20 @@
       "words": 380
     },
     "step_2_contract": {
-      "bytes": 2554,
-      "chars": 2550,
-      "est_tokens": 849,
-      "heading": "Step 2: Independent Task-Completion Verification (Hard Gate)",
+      "bytes": 3348,
+      "chars": 3348,
+      "est_tokens": 1123,
+      "heading": "Step 2: User's Manual Sync (`flow_config.py`)",
+      "lines": 10,
+      "words": 373
+    },
+    "step_3_contract": {
+      "bytes": 2930,
+      "chars": 2926,
+      "est_tokens": 968,
+      "heading": "Step 3: Independent Task-Completion Verification (Hard Gate)",
       "lines": 11,
-      "words": 325
+      "words": 368
     }
   },
   "surface_4_gates": {
@@ -753,15 +774,15 @@
         "words": 195
       },
       {
-        "bytes": 5840,
-        "chars": 5778,
-        "est_tokens": 1989,
+        "bytes": 6047,
+        "chars": 5985,
+        "est_tokens": 2062,
         "found": true,
         "has_no_reprint_rule": true,
         "lines": 51,
-        "name": "apply-flow:step_4_commit_plan_gate",
+        "name": "apply-flow:step_5_commit_plan_gate",
         "path": "skills/apply-flow/SKILL.md",
-        "words": 708
+        "words": 723
       },
       {
         "bytes": 2143,
@@ -786,8 +807,8 @@
         "words": 293
       }
     ],
-    "gates_total_bytes": 14399,
-    "gates_total_est_tokens": 4715,
+    "gates_total_bytes": 14606,
+    "gates_total_est_tokens": 4788,
     "gates_with_no_reprint_rule": 5,
     "gates_without_no_reprint_rule": 0,
     "total_gates": 5

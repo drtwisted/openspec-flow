@@ -96,7 +96,7 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 31 mandatory structural anchors verified.",
+            "PASS: All 32 mandatory structural anchors verified.",
             "PASS/FAIL asymmetry ratio:",
         ):
             self.assertIn(expected, p_md.stdout)
@@ -166,9 +166,12 @@ class FourSurfacesTestCase(unittest.TestCase):
         s3 = self.report["surface_3_subagents"]
         self.assertGreater(s3["step_1_contract"]["est_tokens"], 0)
         self.assertGreater(s3["step_2_contract"]["est_tokens"], 0)
+        self.assertGreater(s3["step_3_contract"]["est_tokens"], 0)
         self.assertEqual(
             s3["contract_total_est_tokens"],
-            s3["step_1_contract"]["est_tokens"] + s3["step_2_contract"]["est_tokens"],
+            s3["step_1_contract"]["est_tokens"]
+            + s3["step_2_contract"]["est_tokens"]
+            + s3["step_3_contract"]["est_tokens"],
         )
         self.assertGreater(s3["simulated_pass_payload"]["est_tokens"], 0)
         self.assertGreater(s3["simulated_fail_payload"]["est_tokens"], 0)
@@ -185,8 +188,10 @@ class FourSurfacesTestCase(unittest.TestCase):
 
         sim_pass_text, sim_fail_text = tb._build_simulated_verifier_payloads()
         self.assertNotIn("| --- |", sim_pass_text)
+        self.assertIn("Manual:", sim_pass_text)
         self.assertIn("VERDICT: PASS", sim_pass_text)
         self.assertNotIn("| --- |", sim_fail_text)
+        self.assertIn("Manual:", sim_fail_text)
         self.assertIn("[GAP-1]", sim_fail_text)
         self.assertIn("[GAP-2]", sim_fail_text)
         self.assertIn("VERDICT: FAIL", sim_fail_text)
@@ -198,7 +203,7 @@ class FourSurfacesTestCase(unittest.TestCase):
         for name in (
             "apply-flow:step_0_explore_first_gate",
             "apply-flow:pre_step_1_execution_plan_gate",
-            "apply-flow:step_4_commit_plan_gate",
+            "apply-flow:step_5_commit_plan_gate",
             "plan-waves:tier_1_2_explore_first_gate",
             "plan-waves:tier_1_2_commit_plan_gate",
         ):
@@ -353,12 +358,21 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             ("skills/apply-flow/SKILL.md", r"plain-text\s+fallback", "picker only", "apply-flow:interactive_gate_prompting"),
             ("skills/apply-flow/SKILL.md", r"Terminal actions only", "Free-form options", "apply-flow:interactive_gate_prompting"),
             ("skills/apply-flow/SKILL.md", r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*<next-change>", "Approve commit only", "apply-flow:conditional_commit_plan_chaining"),
+            ("skills/apply-flow/SKILL.md", r"(?:flow_config\.py|\$FLOW_CONFIG_CLI)", "docs_cfg_tool", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"~/\.config/openspec-flow/flow-config\.yaml", "~/.flow-cfg.yaml", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"Step\s+2:\s*User's\s+Manual\s+Sync", "Step 2: Docs Update", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"detect-docs", "scan-docs", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"internal-only", "non-public", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"exclude_internal:\s*true", "skip_internal: true", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"Manual:\s*PASS", "Docs: OK", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"openspec/flow-config\.yaml", "docs-config.yaml", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"template_path", "tmpl_file", "apply-flow:flow_config_and_user_manual"),
             ("skills/plan-waves/SKILL.md", r"epic-<E>-<short-name>", "change-name", "plan-waves:naming_contract"),
             ("skills/plan-waves/SKILL.md", r"proposal-only", "full-spec", "plan-waves:proposal_only_handoffs"),
             ("skills/plan-waves/SKILL.md", r"--from-session", "--from-none", "plan-waves:decision_tracking_and_promotion"),
             ("skills/plan-waves/SKILL.md", r"4\.\s*\*\*Post-alignment non-echo:\*\*[^\n]*", "4. Proceed directly.", "plan-waves:tier_1_2_explore_first_gate"),
             ("skills/plan-waves/SKILL.md", r"Never\s+run\s+(?:`?git\s+add`?\s+or\s+)?`?git\s+commit`?[^\n]*approv[^\n]*", "Run git commit directly", "plan-waves:commit_plan_approval_and_no_reprint"),
-            ("skills/plan-waves/SKILL.md", r"Step\s*4:\s*Simple\s*->\s*auto-commit[^\n]*", "Step 4: Commit", "plan-waves:tier_3_split_step_4_sync"),
+            ("skills/plan-waves/SKILL.md", r"Step\s*5:\s*Simple\s*->\s*auto-commit[^\n]*", "Step 5: Commit", "plan-waves:tier_3_split_step_5_sync"),
             ("skills/plan-waves/SKILL.md", r"ask_question[^\n]*request_user_input", "free-text prompt", "plan-waves:interactive_gate_prompting"),
             ("skills/plan-waves/SKILL.md", r"plain-text\s+fallback", "picker only", "plan-waves:interactive_gate_prompting"),
             ("skills/plan-waves/SKILL.md", r"Terminal actions only", "Free-form options", "plan-waves:interactive_gate_prompting"),
@@ -441,11 +455,17 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         report = tb.run_benchmark(REPO_ROOT)
         inv = report["effectiveness_invariants"]
         self.assertTrue(inv["all_passed"], msg=inv["missing_anchors"])
-        self.assertEqual(inv["total_checks"], 31)
+        self.assertEqual(inv["total_checks"], 32)
         for skill_name in ("apply-flow", "plan-waves"):
             checks = {c["name"]: c for c in inv["skills"][skill_name]["checks"]}
             self.assertTrue(checks[f"{skill_name}:interactive_gate_prompting"]["passed"])
             self.assertTrue(checks[f"{skill_name}:conditional_commit_plan_chaining"]["passed"])
+
+    def test_flow_config_and_user_manual_anchors_pass(self) -> None:
+        report = tb.run_benchmark(REPO_ROOT)
+        inv = report["effectiveness_invariants"]
+        checks = {c["name"]: c for c in inv["skills"]["apply-flow"]["checks"]}
+        self.assertTrue(checks["apply-flow:flow_config_and_user_manual"]["passed"], msg=inv["missing_anchors"])
 
     def test_configure_models_anchors_pass(self) -> None:
         report = tb.run_benchmark(REPO_ROOT)

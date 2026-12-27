@@ -233,6 +233,44 @@ _APPLY_FLOW_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
             ("leave uncommitted terminal option", re.compile(r"Leave\s+changes\s+uncommitted\s+for\s+now")),
         ),
     ),
+    (
+        "flow_config_and_user_manual",
+        (
+            ("flow_config.py CLI integration", re.compile(r"(?:flow_config\.py|\$FLOW_CONFIG_CLI)")),
+            (
+                "flow-config.yaml layered config",
+                re.compile(r"~/\.config/openspec-flow/flow-config\.yaml"),
+            ),
+            (
+                "flow_config.py hard stop",
+                re.compile(
+                    r"(?:HARD STOP|STOP)[^\n]*flow_config\.py[^\n]*cannot\s+(?:run|execute)",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "Step 2 User's Manual Sync section",
+                re.compile(r"Step\s+2:\s*User's\s+Manual\s+Sync", re.IGNORECASE),
+            ),
+            (
+                "detect-docs brownfield/greenfield template adoption",
+                re.compile(r"detect-docs[^\n]*brownfield[^\n]*greenfield", re.IGNORECASE),
+            ),
+            (
+                "internal-only auto-skip rule",
+                re.compile(r"exclude_internal:\s*true[^\n]*internal-only[^\n]*auto-skip", re.IGNORECASE),
+            ),
+            (
+                "Step 3 verifier Manual: audit line",
+                re.compile(
+                    r"Manual:\s*PASS[^\n]*Manual:\s*SKIP\s+verified\s*\(internal-only\|off\)",
+                    re.IGNORECASE,
+                ),
+            ),
+            ("Step 5 openspec/flow-config.yaml denylist", re.compile(r"openspec/flow-config\.yaml")),
+            ("Step 5 template_path denylist", re.compile(r"template_path")),
+        ),
+    ),
 )
 
 _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (
@@ -298,15 +336,15 @@ _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
         ),
     ),
     (
-        "tier_3_split_step_4_sync",
+        "tier_3_split_step_5_sync",
         (
             ("Tier 3 apply-flow summary", re.compile(r"TIER\s*3[^\n]*apply-flow", re.IGNORECASE)),
             (
-                "Tier 3 Step 4 split auto-commit vs approve",
-                re.compile(r"Step\s*4:\s*Simple[^\n]*auto-commit[^\n]*approve", re.IGNORECASE),
+                "Tier 3 Step 5 split auto-commit vs approve",
+                re.compile(r"Step\s*5:\s*Simple[^\n]*auto-commit[^\n]*approve", re.IGNORECASE),
             ),
             (
-                "Tier 3 Step 4 post-approval SHAs and no reprint",
+                "Tier 3 Step 5 post-approval SHAs and no reprint",
                 re.compile(
                     r"approve\s*->\s*SHAs,\s*no(?:\s*\|\r?\n\|\s*|\s+)reprint",
                     re.IGNORECASE,
@@ -828,6 +866,7 @@ def _build_simulated_verifier_payloads() -> tuple[str, str]:
         [
             "Tasks: 5/5 PASS (1.1, 1.2, 1.3, 2.1, 2.2)",
             "Specs: 4/4 requirements PASS",
+            "Manual: SKIP verified (internal-only)",
             "Workspace: git status/diff clean (planned scope only)",
             "Decisions: decisions.py validate --change bench-phase --strict -> exit 0 (5/5 valid; INDEX.md fresh)",
             "Checks:",
@@ -843,6 +882,7 @@ def _build_simulated_verifier_payloads() -> tuple[str, str]:
         [
             "Tasks: 3/5 PASS (1.1, 1.3, 2.2); 2/5 FAIL (1.2, 2.1)",
             "Specs: 2/4 requirements PASS; 2/4 FAIL",
+            "Manual: FAIL (missing docs update for CLI flag)",
             "Workspace: 2 modified files in planned scope",
             "Decisions: decisions.py validate --change bench-phase --strict -> exit 0 (4/4 valid)",
             "Checks:",
@@ -858,10 +898,11 @@ def _build_simulated_verifier_payloads() -> tuple[str, str]:
 
 
 def analyze_surface_3_subagents(skill_sections: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
-    """Measure Surface 3 (Step 1/Step 2 contract sizes and simulated PASS/FAIL payloads)."""
+    """Measure Surface 3 (Step 1/Step 2/Step 3 contract sizes and simulated PASS/FAIL payloads)."""
     apply_sections = skill_sections.get("apply-flow", [])
     step_1_sec = _find_section(apply_sections, re.compile(r"^Step\s+1\b", re.IGNORECASE))
     step_2_sec = _find_section(apply_sections, re.compile(r"^Step\s+2\b", re.IGNORECASE))
+    step_3_sec = _find_section(apply_sections, re.compile(r"^Step\s+3\b", re.IGNORECASE))
 
     step_1_metrics = (
         {k: v for k, v in step_1_sec.items() if k != "text"}
@@ -872,6 +913,11 @@ def analyze_surface_3_subagents(skill_sections: dict[str, list[dict[str, Any]]])
         {k: v for k, v in step_2_sec.items() if k != "text"}
         if step_2_sec is not None
         else {"heading": "Step 2 (missing)", **measure_text("")}
+    )
+    step_3_metrics = (
+        {k: v for k, v in step_3_sec.items() if k != "text"}
+        if step_3_sec is not None
+        else {"heading": "Step 3 (missing)", **measure_text("")}
     )
 
     sim_pass_text, sim_fail_text = _build_simulated_verifier_payloads()
@@ -886,8 +932,15 @@ def analyze_surface_3_subagents(skill_sections: dict[str, list[dict[str, Any]]])
     return {
         "step_1_contract": step_1_metrics,
         "step_2_contract": step_2_metrics,
-        "contract_total_bytes": step_1_metrics["bytes"] + step_2_metrics["bytes"],
-        "contract_total_est_tokens": step_1_metrics["est_tokens"] + step_2_metrics["est_tokens"],
+        "step_3_contract": step_3_metrics,
+        "contract_total_bytes": (
+            step_1_metrics["bytes"] + step_2_metrics["bytes"] + step_3_metrics["bytes"]
+        ),
+        "contract_total_est_tokens": (
+            step_1_metrics["est_tokens"]
+            + step_2_metrics["est_tokens"]
+            + step_3_metrics["est_tokens"]
+        ),
         "simulated_pass_payload": sim_pass_metrics,
         "simulated_fail_payload": sim_fail_metrics,
         "pass_to_fail_ratio": pass_to_fail_ratio,
@@ -924,7 +977,7 @@ def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> 
 
     step_0 = _find_section(apply_sections, re.compile(r"^Step\s+0\b", re.IGNORECASE))
     step_1 = _find_section(apply_sections, re.compile(r"^Step\s+1\b", re.IGNORECASE))
-    step_4 = _find_section(apply_sections, re.compile(r"^Step\s+4\b", re.IGNORECASE))
+    step_5 = _find_section(apply_sections, re.compile(r"^Step\s+5\b", re.IGNORECASE))
     plan_explore = _find_section(plan_sections, re.compile(r"^Explore-First Gate\b", re.IGNORECASE))
     plan_commit = _find_section(
         plan_sections, re.compile(r"^Validation,\s*Commit Plan\b", re.IGNORECASE)
@@ -952,10 +1005,10 @@ def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> 
     else:
         gate_specs.append(("apply-flow:pre_step_1_execution_plan_gate", "skills/apply-flow/SKILL.md", False, ""))
 
-    if step_4 is not None:
-        gate_specs.append(("apply-flow:step_4_commit_plan_gate", "skills/apply-flow/SKILL.md", True, step_4["text"]))
+    if step_5 is not None:
+        gate_specs.append(("apply-flow:step_5_commit_plan_gate", "skills/apply-flow/SKILL.md", True, step_5["text"]))
     else:
-        gate_specs.append(("apply-flow:step_4_commit_plan_gate", "skills/apply-flow/SKILL.md", False, ""))
+        gate_specs.append(("apply-flow:step_5_commit_plan_gate", "skills/apply-flow/SKILL.md", False, ""))
 
     if plan_explore is not None:
         gate_specs.append(("plan-waves:tier_1_2_explore_first_gate", "skills/plan-waves/SKILL.md", True, plan_explore["text"]))
@@ -1323,6 +1376,7 @@ def render_markdown_report(report: dict[str, Any], check_result: dict[str, Any] 
             "",
             f"- **Step 1 contract:** {s3['step_1_contract']['bytes']} bytes, {s3['step_1_contract']['est_tokens']} est_tokens",
             f"- **Step 2 contract:** {s3['step_2_contract']['bytes']} bytes, {s3['step_2_contract']['est_tokens']} est_tokens",
+            f"- **Step 3 contract:** {s3['step_3_contract']['bytes']} bytes, {s3['step_3_contract']['est_tokens']} est_tokens",
             f"- **Contract total:** {s3['contract_total_bytes']} bytes, {s3['contract_total_est_tokens']} est_tokens",
             f"- **Simulated PASS payload:** {s3['simulated_pass_payload']['bytes']} bytes, {s3['simulated_pass_payload']['est_tokens']} est_tokens",
             f"- **Simulated FAIL payload:** {s3['simulated_fail_payload']['bytes']} bytes, {s3['simulated_fail_payload']['est_tokens']} est_tokens",
