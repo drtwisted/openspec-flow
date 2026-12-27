@@ -211,3 +211,10 @@ Wave 1 (`epic-4-flow-restructure-wave-1-apply-flow`) SHALL decompose into two se
 #### Scenario: Repository without roadmap runs plan-waves with zero roadmap noise
 - **WHEN** `plan-waves` runs in a repository where `openspec/roadmap/roadmap.yaml` is absent
 - **THEN** `plan-waves` skips all `roadmap.py` invocations silently and executes Tier 1 and Tier 2 identically to standalone epic/wave workflows
+
+### Requirement: Wave 2 Atomic Phase Decomposition for Plan-Roadmap
+Wave 2 (`epic-4-flow-restructure-wave-2-plan-roadmap`) SHALL decompose into three sequential, independently testable Tier 3 phases carrying the `epic-4-flow-restructure-wave-2` prefix verbatim: `epic-4-flow-restructure-wave-2-phase-1-roadmap-cli-and-tests`, `epic-4-flow-restructure-wave-2-phase-2-skill-and-plan-waves-integration`, and `epic-4-flow-restructure-wave-2-phase-3-benchmarks-and-plugin-sync`.
+
+#### Scenario: Wave 2 scaffolds three proposal-only phase handoffs
+- **WHEN** Wave 2 Tier 2 planning completes
+- **THEN** all three `epic-4-flow-restructure-wave-2-phase-<P>-<slug>` directories exist as proposal-only handoffs (`isPlanningComplete: false`) with Phase 2 depending on Phase 1 and Phase 3 depending on Phase 2
