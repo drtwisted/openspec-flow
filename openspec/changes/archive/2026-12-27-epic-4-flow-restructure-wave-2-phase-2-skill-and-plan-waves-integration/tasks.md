@@ -1,0 +1,9 @@
+# Tasks
+
+## 1. `plan-roadmap` Skill, `plan-waves` Integration & Release Wiring
+
+- [x] 1.1 Author compact single-file `skills/plan-roadmap/SKILL.md` and `skills/plan-roadmap/agents/openai.yaml` covering Tier 0 roadmap initialization, milestone/`RE-*` epic planning, Parking Lot (`--force --reason` active-item guard, `parking-lot --history`) & conversational replanning via `skills/plan-roadmap/scripts/roadmap.py`, Explore-First Gate + native interactive prompting (plain-text fallback) + non-echo, `decisions.py --general` tracking, strict validation, `openspec/`-only edit scope, mandatory Commit Plan approval + non-echo, and broken-CLI hard stops.
+- [x] 1.2 Update `skills/plan-waves/SKILL.md` to add optional `skills/plan-roadmap/scripts/roadmap.py` hooks (Tier 1 `epic link <RE-ID> --change <epic>`, Tier 2 epic archival `epic complete --change <epic>` + `validate --strict`, silent no-op when `openspec/roadmap/roadmap.yaml` is absent) while preserving all existing `plan-waves` Effectiveness-First anchors and interactive gate non-echo rules.
+- [x] 1.3 Update `README.md` and `agent-plugin.json` description to include `plan-roadmap` (`skills/plan-roadmap/SKILL.md`, `skills/plan-roadmap/scripts/roadmap.py`, and `python3 -m unittest discover -s skills/plan-roadmap/scripts -p 'test_*.py' -v`).
+- [x] 1.4 Update `scripts/release.py`, `.github/workflows/release.yml`, and `tests/test_release.py` to execute and assert `skills/plan-roadmap/scripts` unit tests alongside `skills/apply-flow/scripts` and `tests/`.
+- [x] 1.5 Run `python3 -m unittest discover -s skills/plan-roadmap/scripts -p 'test_*.py' -v`, `python3 -m unittest discover -s skills/apply-flow/scripts -p 'test_*.py' -v`, and `python3 -m unittest tests/test_release.py -v`, and verify zero stale `apply-wave` references exist across modified/added files.
