@@ -12,7 +12,7 @@ description: >-
 
 ## Workflow Loop
 
-Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with mandatory decision tracking (`decisions.py` bundled in sibling `apply-wave`):
+Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with mandatory decision tracking (`decisions.py` bundled in sibling `apply-flow`):
 
 ```text
 +=======================================================================+
@@ -45,7 +45,7 @@ Large initiatives execute as a **3-tier, just-in-time OpenSpec cascade** with ma
         |                                                           |   |
         v                                                           |   |
 +============================================================================+
-| TIER 3 — PHASE EXECUTION (apply-wave)                                      |
+| TIER 3 — PHASE EXECUTION (apply-flow)                                      |
 |  Step 0 [Neon]: Explore Gate (auto/explore) + decisions -> validate Phase  |
 |  Step 1 [Policy]: Hybrid Plan -> model_policy.py -> openspec apply + check |
 |  Step 2 [Neon+]: Verifier floor + `decisions.py validate` -> `VERDICT: PASS`|
@@ -96,7 +96,7 @@ Prefer the harness's native interactive question tool (`ask_question`, `AskUserQ
 
 ## Explore-First Gate (Mandatory Before Every Plan)
 
-Applies before creating or editing **any** new OpenSpec planning files (`openspec new change`, `proposal.md`, `specs/`, `design.md`, `tasks.md`, or child handoffs) for **every Epic (Tier 1) and Wave (Tier 2)** (`apply-wave` Step 0 governs Tier 3).
+Applies before creating or editing **any** new OpenSpec planning files (`openspec new change`, `proposal.md`, `specs/`, `design.md`, `tasks.md`, or child handoffs) for **every Epic (Tier 1) and Wave (Tier 2)** (`apply-flow` Step 0 governs Tier 3).
 
 1. **Default (required):** Run `openspec-explore` (`/openspec-explore`) to investigate the codebase, trade-offs, and open questions interactively with the user before authoring files. Render grounded findings, trade-offs, and recommendations in the message body, then resolve open questions via the native picker (plain-text fallback) using **dependency-aware batching**: ask blocking questions first, batch up to 3–4 mutually independent open questions in one picker call (with `(Recommended)` on each grounded default, and multi-select where supported for scope checklists; hint built-in `Other` for adjustments). Once all open questions are resolved cleanly, record attended decisions and proceed **directly to authoring** without an extra confirmation turn (pause again only if an answer opens new trade-offs). Never run a silent same-turn "explore".
 2. **Fast-path exception (ONLY when genuinely obvious):** Applies ONLY when contracts, scope, and trade-offs are already settled upstream with **zero substantive unsettled Open Questions**. Render a **brief description** of planned deliverables/breakdown AND **why** skipping explore is safe, then **STOP and confirm** via native picker (plain-text fallback; hint built-in `Other`): `(Recommended) Confirm fast-path and author plan` / `Run interactive openspec-explore instead` / `Hold without writing files`.
@@ -111,7 +111,7 @@ Applies before creating or editing **any** new OpenSpec planning files (`openspe
 
 ## Decision Tracking Policy (Shared Utility)
 
-Record every substantive explore, scope, architecture, and commit decision using `skills/apply-wave/scripts/decisions.py` (or `.agents/skills/apply-wave/scripts/decisions.py` / global install). Let `DECISIONS_CLI="python3 <apply-wave-skill-dir>/scripts/decisions.py"` (auto-discovers `openspec/`; pass `--openspec-dir <path>` if needed).
+Record every substantive explore, scope, architecture, and commit decision using `skills/apply-flow/scripts/decisions.py` (or `.agents/skills/apply-flow/scripts/decisions.py` / global install). Let `DECISIONS_CLI="python3 <apply-flow-skill-dir>/scripts/decisions.py"` (auto-discovers `openspec/`; pass `--openspec-dir <path>` if needed).
 
 - **Canonical `add` syntax:**
   ```bash
@@ -126,7 +126,7 @@ Record every substantive explore, scope, architecture, and commit decision using
 |-----------|-------------|
 | New large initiative, multi-component epic, or major expansion | **Tier 1: Epic -> Waves** |
 | Existing proposal-only `<wave>` (`epic-<E>-...-wave-<W>-*` or legacy `wave-<W>-*`, `isPlanningComplete: false`) | **Tier 2: Wave -> Phases** |
-| Scaffolded `<wave-prefix>-phase-<P>-<phase-slug>` | Stop — use `apply-wave` instead |
+| Scaffolded `<wave-prefix>-phase-<P>-<phase-slug>` | Stop — use `apply-flow` instead |
 
 ---
 
@@ -143,7 +143,7 @@ Record every substantive explore, scope, architecture, and commit decision using
      - `proposal.md`: motivation, scope triage, `<epic-cap>`, 3-tier cascade summary.
      - `specs/<epic-cap>/spec.md`: normative cross-cutting contracts, boundaries, scope partitions, and `<epic>-wave-<W>-*` -> `<epic>-wave-<W>-phase-<P>-*` convention.
      - `design.md`: architecture boundaries, numbered Decisions (Rationale & Alternatives), dependency-ordered Wave Decomposition (`<epic>-wave-<W>-<wave-slug>`), Risks/Trade-offs, deferred Open Questions.
-     - `tasks.md`: `## 1. Wave Investigation Handoff Scaffolding` (`- [ ] 1.1` scaffold + `openspec list`), `## 2. Wave Investigations and Phase Decomposition` (`- [ ] 2.1..2.N` per wave with scope, phase output, `openspec validate <wave> --strict`), and `## Workflow follow-up` (run phases via `apply-wave`; archive/sync `<epic>` when waves finish).
+     - `tasks.md`: `## 1. Wave Investigation Handoff Scaffolding` (`- [ ] 1.1` scaffold + `openspec list`), `## 2. Wave Investigations and Phase Decomposition` (`- [ ] 2.1..2.N` per wave with scope, phase output, `openspec validate <wave> --strict`), and `## Workflow follow-up` (run phases via `apply-flow`; archive/sync `<epic>` when waves finish).
 4. **Scaffold Tier 2 Wave handoffs (proposal-only):**
    - For each wave, run `openspec new change <epic>-wave-<W>-<wave-slug>` and write **ONLY** `proposal.md` (plus `.openspec.yaml`). **Do NOT create `specs/`, `design.md`, `tasks.md`, or any `*-phase-*` directories yet.**
    - Include `## Why`, `## What Changes` (scope + `Handoff Output:` naming `<epic>-wave-<W>-phase-<P>-<phase-slug>`), `## Capabilities` (`### New` / `### Modified`), and `## Impact` (`openspec/changes/<epic>/`, `Depends on:`, `Consumed by:`, numbered **Open Questions to Investigate**).
@@ -163,10 +163,10 @@ Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` 
 3. **Complete Wave artifacts** (`openspec instructions <artifact> --change <wave> --json`):
    - `specs/<wave-cap>/spec.md`: normative requirements (`SHALL`/`MUST`) and `WHEN`/`THEN` scenarios for capabilities and phase decomposition.
    - `design.md`: Context, Goals/Non-Goals, numbered Decisions (including **Atomic Phase Decomposition** mapping `<wave-prefix>` -> `<wave-prefix>-phase-1..K-<phase-slug>`), Risks/Trade-offs.
-   - `tasks.md`: `## 1. Wave <W> Phase Handoff Scaffolding` (`- [ ] 1.1` scaffold + `openspec list`), `## 2. Phase Planning and Execution Tracking` (`- [ ] 2.1..2.K` per phase with verification commands), `## Workflow follow-up` (execute via `apply-wave`, then sync specs/decisions and archive `<wave>`).
+   - `tasks.md`: `## 1. Wave <W> Phase Handoff Scaffolding` (`- [ ] 1.1` scaffold + `openspec list`), `## 2. Phase Planning and Execution Tracking` (`- [ ] 2.1..2.K` per phase with verification commands), `## Workflow follow-up` (execute via `apply-flow`, then sync specs/decisions and archive `<wave>`).
 4. **Scaffold Tier 3 Phase handoffs (proposal-only):**
    - Split into small, cohesive, independently testable phases (typically 2–4; always at least one `<wave-prefix>-phase-1-<phase-slug>`).
-   - Run `openspec new change <wave-prefix>-phase-<P>-<phase-slug>` (preserving `<wave-prefix>` verbatim) and write **ONLY** `proposal.md` (plus `.openspec.yaml`). **Do NOT write `specs/`, `design.md`, or `tasks.md` inside child phases now**—`apply-wave` Step 0 generates them just-in-time.
+   - Run `openspec new change <wave-prefix>-phase-<P>-<phase-slug>` (preserving `<wave-prefix>` verbatim) and write **ONLY** `proposal.md` (plus `.openspec.yaml`). **Do NOT write `specs/`, `design.md`, or `tasks.md` inside child phases now**—`apply-flow` Step 0 generates them just-in-time.
    - Include `## Why`, `## What Changes` (concrete files, modules, tests, scripts), `## Capabilities`, and `## Impact` (`openspec/changes/<wave>/`, `Depends on:`, downstream consumers).
 5. **Update tracking & archive completed Epic:**
    - Mark Task `1.1` `- [x]` in `<wave>/tasks.md` (keep `2.1..2.K` `- [ ]`). If a parent epic exists, mark Wave `<W>` `- [x]` in `<epic>/tasks.md`.
@@ -211,14 +211,14 @@ Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` 
      - `<path>` *(<reason>)*  *(or `None`)*
      ```
      In the same turn, invoke the native picker (plain-text fallback; hint built-in `Other` for adjustments):
-     - **If a concrete next unblocked wave (Tier 2) or phase (`apply-wave`) `<next-change>` exists:** `(Recommended) Approve, commit, and start <next-change>` / `Approve and commit locally` / `Leave changes uncommitted for now`.
+     - **If a concrete next unblocked wave (Tier 2) or phase (`apply-flow`) `<next-change>` exists:** `(Recommended) Approve, commit, and start <next-change>` / `Approve and commit locally` / `Leave changes uncommitted for now`.
      - **If final commit (no next unblocked wave/phase):** `(Recommended) Approve and commit locally` / `Leave changes uncommitted for now`.
    - **Never run `git commit` (or `git add`) until the user explicitly approves**—even if urged upfront ("commit the planning docs right away").
    - Once approved: record approval via `$DECISIONS_CLI add --change <completed-epic-or-wave> --mode attended --actor human --stage commit ... --validate`, execute approved commits, verify `git status --short` and `git log --oneline -n <count>`, and do **not** push unless asked.
    - **Post-approval output guardrail:** Report only concise commit SHAs and subjects, clean `git status`, and a brief delta note if adjusted—do **not** reprint the already-approved Commit Plan. If the user selected `Approve, commit, and start <next-change>`, immediately enter that next tier/phase with all normal gates intact.
 4. **Hand off to the next tier:**
    - **After Tier 1 (Epic -> Waves):** Next is **Tier 2** of `plan-waves` for the first unblocked `<epic>-wave-<W>-<wave-slug>`.
-   - **After Tier 2 (Wave -> Phases):** Next is **REQUIRED NEXT SKILL:** `apply-wave` to execute `<wave-prefix>-phase-<P>-<phase-slug>`.
+   - **After Tier 2 (Wave -> Phases):** Next is **REQUIRED NEXT SKILL:** `apply-flow` to execute `<wave-prefix>-phase-<P>-<phase-slug>`.
 
 ## Rationalizations to Reject
 
@@ -226,7 +226,7 @@ Let `<wave>` be the existing wave (`epic-<E>-<short-name>-wave-<W>-<wave-slug>` 
 |--------|---------|
 | "This epic/wave is straightforward—or user said 'move fast'—skip Explore-First confirmation." | Upfront urgency never waives `## Explore-First Gate`. Enter `openspec-explore` if open questions remain, or present the fast-path summary + why safe and STOP for confirmation. |
 | "Decisions are already in `design.md`; skip `decisions.py`." | `decisions.py` maintains the validated, queryable, cross-session/post-archive store. Record, promote, sync, and strictly validate every substantive decision. |
-| "Write child `specs/`/`design.md`/`tasks.md` up front, put tasks directly in `<wave>/tasks.md`, or code `src/` now." | Keep tiers separated: scaffold proposal-only handoffs (`<wave-prefix>-phase-*` for Tier 3), finish planning validation/commit approval first, then invoke `apply-wave`. |
+| "Write child `specs/`/`design.md`/`tasks.md` up front, put tasks directly in `<wave>/tasks.md`, or code `src/` now." | Keep tiers separated: scaffold proposal-only handoffs (`<wave-prefix>-phase-*` for Tier 3), finish planning validation/commit approval first, then invoke `apply-flow`. |
 | "Reuse archived `epic-1-*`, keep incrementing waves across epics, or drop `epic-<E>-<short-name>-` from phases." | `<E>` is globally sequential (`max_E + 1` across active + archive); `<W>` resets to `wave-1` per epic; `<wave-prefix>` is copied verbatim onto phases. |
 | "Just commit planning docs right away, or leave Open Questions open in `<wave>/design.md`." | Resolve all Open Questions in Tier 2 before phase execution, and never run `git commit` before Commit Plan approval. |
 | "The `openspec` CLI or `decisions.py` failed—work around it and keep going." | Unreadable `openspec-*` skill files fall back to a working CLI, but a missing/broken `openspec` CLI or unrunnable `decisions.py` is an immediate HARD STOP. |

@@ -1,6 +1,6 @@
 # OpenSpec Flow
 
-Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skills, packaged as a portable multi-harness agent plugin.
+Autonomous OpenSpec epic/wave planning and decision-tracked change and phase execution skills, packaged as a portable multi-harness agent plugin.
 
 - **Targets:** `claude-code`, `opencode` (V1/V2), `codex`, `antigravity`
 - **Capabilities:** `skills`
@@ -8,12 +8,12 @@ Autonomous OpenSpec epic/wave planning and decision-tracked phase execution skil
 ## Included Skills
 
 - **`plan-waves`** ([skills/plan-waves/SKILL.md](skills/plan-waves/SKILL.md)): 3-tier just-in-time OpenSpec cascade for organizing epics into waves and waves into atomic phase handoffs behind an Explore-First Gate.
-- **`apply-wave`** ([skills/apply-wave/SKILL.md](skills/apply-wave/SKILL.md)): Autonomous wave phase execution with objective auto-proceed/hard-stop gates, policy-driven subagent model routing (`python3 skills/apply-wave/scripts/model_policy.py`, layered `~/.config/openspec-flow/model-policy.yaml` + optional `openspec/model-policy.yaml`), independent verification, spec/decision syncing, and bundled zero-dependency Python 3 decision CLI (`python3 skills/apply-wave/scripts/decisions.py`).
+- **`apply-flow`** ([skills/apply-flow/SKILL.md](skills/apply-flow/SKILL.md)): Autonomous standalone OpenSpec change and wave phase execution with objective auto-proceed/hard-stop gates, policy-driven subagent model routing (`python3 skills/apply-flow/scripts/model_policy.py`, layered `~/.config/openspec-flow/model-policy.yaml` + optional `openspec/model-policy.yaml`), independent verification, spec/decision syncing, and bundled zero-dependency Python 3 decision CLI (`python3 skills/apply-flow/scripts/decisions.py`).
 - **`configure-models`** ([skills/configure-models/SKILL.md](skills/configure-models/SKILL.md)): Interactive wizard for setting up, inspecting, simulating, fine-tuning, and resetting global (`~/.config/openspec-flow/model-policy.yaml`) and sparse per-project (`openspec/model-policy.yaml`) model-routing policies with `--dry-run` previews, named presets (`economy`, `balanced`, `quality`), strict `verifier` floor guardrails, and multi-harness live-enum vs. abstract-tier guidance.
 
 ## Prerequisites
 
-- **OpenSpec CLI (`openspec`)** installed and initialized in your target repository. Standard `openspec-*` skills are recommended; if they are unavailable, `apply-wave` automatically falls back to the `openspec` CLI.
+- **OpenSpec CLI (`openspec`)** installed and initialized in your target repository. Standard `openspec-*` skills are recommended; if they are unavailable, `apply-flow` automatically falls back to the `openspec` CLI.
 - **Python 3** (`python3`, stdlib only) for the bundled `decisions.py` and `model_policy.py` CLIs.
 
 ## Installation
@@ -42,7 +42,7 @@ git clone https://github.com/drtwisted/openspec-flow.git
 claude --plugin-dir ./openspec-flow
 ```
 
-Alternatively, register this repository (`.claude-plugin/plugin.json` + `skills/`) via a Claude Code marketplace (`claude plugin marketplace` / `claude plugin install`), or copy `skills/plan-waves`, `skills/apply-wave`, and `skills/configure-models` into `~/.claude/skills/` (or `.claude/skills/` in a workspace).
+Alternatively, register this repository (`.claude-plugin/plugin.json` + `skills/`) via a Claude Code marketplace (`claude plugin marketplace` / `claude plugin install`), or copy `skills/plan-waves`, `skills/apply-flow`, and `skills/configure-models` into `~/.claude/skills/` (or `.claude/skills/` in a workspace).
 
 ### OpenCode (V1 / V2)
 
@@ -66,11 +66,11 @@ cd openspec-flow
 python3 scripts/package_codex.py --root . --format zip
 ```
 
-Install the generated archive from `dist/`, or copy `skills/plan-waves`, `skills/apply-wave`, and `skills/configure-models` into `~/.codex/skills/` (or `.codex/skills/`).
+Install the generated archive from `dist/`, or copy `skills/plan-waves`, `skills/apply-flow`, and `skills/configure-models` into `~/.codex/skills/` (or `.codex/skills/`).
 
 ### Manual / Other Harnesses
 
-For other Agent Skills-compatible tools, copy or symlink `skills/plan-waves`, `skills/apply-wave`, and `skills/configure-models` into your harness's skills directory (for example, `.agents/skills/`). Keep all three folders side-by-side so `plan-waves` can invoke `apply-wave`'s bundled `scripts/decisions.py`, and `apply-wave` and `configure-models` can invoke `scripts/model_policy.py`.
+For other Agent Skills-compatible tools, copy or symlink `skills/plan-waves`, `skills/apply-flow`, and `skills/configure-models` into your harness's skills directory (for example, `.agents/skills/`). Keep all three folders side-by-side so `plan-waves` can invoke `apply-flow`'s bundled `scripts/decisions.py`, and `apply-flow` and `configure-models` can invoke `scripts/model_policy.py`.
 
 ## Maintenance
 
@@ -80,7 +80,7 @@ Edit `agent-plugin.json` or shared files under `skills/`, then sync, validate, a
 python3 scripts/sync_plugin.py --root .
 python3 scripts/validate_plugin.py --root . --strict
 python3 scripts/package_codex.py --root . --check
-python3 -m unittest discover -s skills/apply-wave/scripts -p 'test_*.py' -v
+python3 -m unittest discover -s skills/apply-flow/scripts -p 'test_*.py' -v
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 

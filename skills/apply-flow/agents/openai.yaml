@@ -1,0 +1,4 @@
+interface:
+  display_name: "Apply Flow"
+  short_description: "Execute standalone OpenSpec changes or wave phases with objective gates, independent verification, spec sync, and decision tracking."
+  default_prompt: "Use $apply-flow to execute the target OpenSpec change or wave phase."

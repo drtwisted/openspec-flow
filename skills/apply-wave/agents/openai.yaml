@@ -1,4 +1,0 @@
-interface:
-  display_name: "Apply Wave"
-  short_description: "Execute OpenSpec wave phases with objective gates, independent verification, spec sync, and decision tracking."
-  default_prompt: "Use $apply-wave to execute the next wave phase."

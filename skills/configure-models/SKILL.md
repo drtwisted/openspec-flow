@@ -13,10 +13,10 @@ description: >-
 
 Interactively manage layered OpenSpec subagent model routing across six capability bands (`mechanical`, `routine`, `complex`, `complex_high`, `verifier`, `ceiling`). Precedence is `built-in defaults < global (~/.config/openspec-flow/model-policy.yaml) < sparse project override (openspec/model-policy.yaml)`, merging per field inside each band.
 
-Locate the sibling `model_policy.py` CLI bundled with `apply-wave` (`skills/apply-wave/scripts/model_policy.py`, `.agents/skills/apply-wave/scripts/model_policy.py`, or the active global plugin install) and set:
+Locate the sibling `model_policy.py` CLI bundled with `apply-flow` (`skills/apply-flow/scripts/model_policy.py`, `.agents/skills/apply-flow/scripts/model_policy.py`, or the active global plugin install) and set:
 
 ```bash
-POLICY_CLI="python3 <apply-wave-skill-dir>/scripts/model_policy.py"
+POLICY_CLI="python3 <apply-flow-skill-dir>/scripts/model_policy.py"
 ```
 
 - **Missing or broken runtime (HARD STOP):** If `python3` or `model_policy.py` cannot run, **STOP immediately**, notify the user, and prompt via native picker (plain-text fallback): `(Recommended) Retry after I fix the environment` / `Stop workflow here`. Never hand-edit YAML to bypass the CLI or skip validation.
@@ -68,7 +68,7 @@ For every mutating command, render the `--dry-run` YAML / layer delta above the 
 1. Execute the confirmed `$POLICY_CLI` command (without `--dry-run`) so changes are written atomically (or cleanly deleted on empty sparse overrides / `reset --delete`).
 2. Run `$POLICY_CLI validate --all --strict` and verify exit `0`.
 3. Emit a concise confirmation (updated path, action, validation pass) without reprinting the dry-run preview (**Non-Echo**).
-4. **Project-policy git discipline:** If `openspec/model-policy.yaml` was created, modified, or deleted, note its `git status --short` state and **leave it uncommitted by default** (matching `apply-wave` Step 4's auto-commit denylist). Never run `git add` or `git commit` unless the user explicitly asks and approves.
+4. **Project-policy git discipline:** If `openspec/model-policy.yaml` was created, modified, or deleted, note its `git status --short` state and **leave it uncommitted by default** (matching `apply-flow` Step 4's auto-commit denylist). Never run `git add` or `git commit` unless the user explicitly asks and approves.
 
 ## Quick Command Reference
 

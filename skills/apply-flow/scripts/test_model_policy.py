@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit and CLI subprocess tests for skills/apply-wave/scripts/model_policy.py."""
+"""Unit and CLI subprocess tests for skills/apply-flow/scripts/model_policy.py."""
 
 from __future__ import annotations
 
