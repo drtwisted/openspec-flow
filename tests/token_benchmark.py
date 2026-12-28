@@ -271,6 +271,87 @@ _APPLY_FLOW_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], 
             ("Step 5 template_path denylist", re.compile(r"template_path")),
         ),
     ),
+    (
+        "subagent_role_instructions_and_manual_guardrails",
+        (
+            (
+                "up-front flow_config.py resolve",
+                re.compile(
+                    r"Up-front\s+resolve[^\n]*(?:flow_config\.py|\$FLOW_CONFIG_CLI)\s+resolve[^\n]*subagents\.\{implementer,doc_writer,verifier\}",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "role-instruction injection for implementer/doc_writer/verifier",
+                re.compile(
+                    r"implementer`?\s*\(Step\s+1\s+and\s+Step\s+3\s+fix-retry\),\s*`?doc_writer`?\s*\(Step\s+2\),\s*and\s*`?verifier`?\s*\(Step\s+3\)",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "Step 1/3 fix-retry subagents.implementer injection",
+                re.compile(r"resolved\s+`?subagents\.implementer`?\s+role\s+instructions", re.IGNORECASE),
+            ),
+            (
+                "Step 2 subagents.doc_writer injection",
+                re.compile(r"resolved\s+`?subagents\.doc_writer`?\s+role\s+instructions", re.IGNORECASE),
+            ),
+            (
+                "Step 3 subagents.verifier injection",
+                re.compile(r"resolved\s+`?subagents\.verifier`?\s+role\s+instructions", re.IGNORECASE),
+            ),
+            (
+                "Step 3 fix-retry implementer instruction handoff",
+                re.compile(
+                    r"Pass\s+fix\s+subagent[^\n]*resolved\s+`?subagents\.implementer`?\s+role\s+instructions",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "path-referenced resolved_path file handoff",
+                re.compile(
+                    r"strictly\s+by\s+concrete\s+`?resolved_path`?\s*\(never\s+pasting\s+file\s+contents\)",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "explicit gate precedence rule",
+                re.compile(
+                    r"gate\s+precedence[^\n]*MUST\s+NOT\s+weaken\s+mandatory[^\n]*gates",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "Step 2 end-user-only manual boundary",
+                re.compile(
+                    r"End-user-only\s+boundary[^\n]*Prohibit\s+internal\s+source/module\s+file\s+paths[^\n]*unless\s+explicitly\s+overridden\s+by\s+`?template_path`?\s+or\s+resolved\s+`?subagents\.doc_writer`?\s+instructions",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "Step 3 verifier override context",
+                re.compile(r"override:\s*none\s*\|\s*template_path\s*\|\s*doc_writer", re.IGNORECASE),
+            ),
+            (
+                "Step 3 verifier leakage audit",
+                re.compile(
+                    r"flagging\s+unpermitted\s+internal\s+implementation-detail\s+leakage[^\n]*unless\s+explicitly\s+overridden\s+by\s+`?template_path`?\s+or\s+resolved\s+`?doc_writer`?\s+instructions",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "Step 3 Manual: leaked internals [GAP-k] FAIL",
+                re.compile(
+                    r"\[GAP-k\][^\n]*unpermitted\s+leaked\s+internals\s+under\s+`?Manual:`?[^\n]*VERDICT:\s*FAIL",
+                    re.IGNORECASE,
+                ),
+            ),
+            (
+                "Step 5 subagents.*.files Commit Plan denylist",
+                re.compile(r"configured\s+project\s+`?subagents\.\*\.files`?\s+paths", re.IGNORECASE),
+            ),
+        ),
+    ),
 )
 
 _PLAN_WAVES_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (

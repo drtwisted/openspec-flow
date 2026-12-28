@@ -96,7 +96,7 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 32 mandatory structural anchors verified.",
+            "PASS: All 33 mandatory structural anchors verified.",
             "PASS/FAIL asymmetry ratio:",
         ):
             self.assertIn(expected, p_md.stdout)
@@ -367,6 +367,19 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             ("skills/apply-flow/SKILL.md", r"Manual:\s*PASS", "Docs: OK", "apply-flow:flow_config_and_user_manual"),
             ("skills/apply-flow/SKILL.md", r"openspec/flow-config\.yaml", "docs-config.yaml", "apply-flow:flow_config_and_user_manual"),
             ("skills/apply-flow/SKILL.md", r"template_path", "tmpl_file", "apply-flow:flow_config_and_user_manual"),
+            ("skills/apply-flow/SKILL.md", r"Up-front\s+resolve[^\n]*(?:flow_config\.py|\$FLOW_CONFIG_CLI)\s+resolve[^\n]*subagents\.\{implementer,doc_writer,verifier\}", "resolve config", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"implementer`?\s*\(Step\s+1\s+and\s+Step\s+3\s+fix-retry\),\s*`?doc_writer`?\s*\(Step\s+2\),\s*and\s*`?verifier`?\s*\(Step\s+3\)", "all subagents", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"resolved\s+`?subagents\.implementer`?\s+role\s+instructions", "extra guidance", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"resolved\s+`?subagents\.doc_writer`?\s+role\s+instructions", "extra guidance", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"resolved\s+`?subagents\.verifier`?\s+role\s+instructions", "extra guidance", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"Pass\s+fix\s+subagent[^\n]*resolved\s+`?subagents\.implementer`?\s+role\s+instructions", "Pass fix notes", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"strictly\s+by\s+concrete\s+`?resolved_path`?\s*\(never\s+pasting\s+file\s+contents\)", "inline", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"gate\s+precedence[^\n]*MUST\s+NOT\s+weaken\s+mandatory[^\n]*gates", "optional guidance", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"End-user-only\s+boundary[^\n]*Prohibit\s+internal\s+source/module\s+file\s+paths[^\n]*unless\s+explicitly\s+overridden\s+by\s+`?template_path`?\s+or\s+resolved\s+`?subagents\.doc_writer`?\s+instructions", "Manual note", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"override:\s*none\s*\|\s*template_path\s*\|\s*doc_writer", "override: none", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"flagging\s+unpermitted\s+internal\s+implementation-detail\s+leakage[^\n]*unless\s+explicitly\s+overridden\s+by\s+`?template_path`?\s+or\s+resolved\s+`?doc_writer`?\s+instructions", "checking style", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"\[GAP-k\][^\n]*unpermitted\s+leaked\s+internals\s+under\s+`?Manual:`?[^\n]*VERDICT:\s*FAIL", "gap note", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
+            ("skills/apply-flow/SKILL.md", r"configured\s+project\s+`?subagents\.\*\.files`?\s+paths", "extra paths", "apply-flow:subagent_role_instructions_and_manual_guardrails"),
             ("skills/plan-waves/SKILL.md", r"epic-<E>-<short-name>", "change-name", "plan-waves:naming_contract"),
             ("skills/plan-waves/SKILL.md", r"proposal-only", "full-spec", "plan-waves:proposal_only_handoffs"),
             ("skills/plan-waves/SKILL.md", r"--from-session", "--from-none", "plan-waves:decision_tracking_and_promotion"),
@@ -455,7 +468,7 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         report = tb.run_benchmark(REPO_ROOT)
         inv = report["effectiveness_invariants"]
         self.assertTrue(inv["all_passed"], msg=inv["missing_anchors"])
-        self.assertEqual(inv["total_checks"], 32)
+        self.assertEqual(inv["total_checks"], 33)
         for skill_name in ("apply-flow", "plan-waves"):
             checks = {c["name"]: c for c in inv["skills"][skill_name]["checks"]}
             self.assertTrue(checks[f"{skill_name}:interactive_gate_prompting"]["passed"])
@@ -466,6 +479,15 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         inv = report["effectiveness_invariants"]
         checks = {c["name"]: c for c in inv["skills"]["apply-flow"]["checks"]}
         self.assertTrue(checks["apply-flow:flow_config_and_user_manual"]["passed"], msg=inv["missing_anchors"])
+
+    def test_subagent_role_instructions_and_manual_guardrails_anchors_pass(self) -> None:
+        report = tb.run_benchmark(REPO_ROOT)
+        inv = report["effectiveness_invariants"]
+        checks = {c["name"]: c for c in inv["skills"]["apply-flow"]["checks"]}
+        self.assertTrue(
+            checks["apply-flow:subagent_role_instructions_and_manual_guardrails"]["passed"],
+            msg=inv["missing_anchors"],
+        )
 
     def test_configure_models_anchors_pass(self) -> None:
         report = tb.run_benchmark(REPO_ROOT)

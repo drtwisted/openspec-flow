@@ -3,7 +3,7 @@
     "all_passed": true,
     "failed_checks": 0,
     "missing_anchors": [],
-    "passed_checks": 32,
+    "passed_checks": 33,
     "skills": {
       "apply-flow": {
         "checks": [
@@ -70,6 +70,11 @@
           {
             "missing_patterns": [],
             "name": "apply-flow:flow_config_and_user_manual",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "apply-flow:subagent_role_instructions_and_manual_guardrails",
             "passed": true
           }
         ],
@@ -186,21 +191,21 @@
         "passed": true
       }
     },
-    "total_checks": 32
+    "total_checks": 33
   },
   "schema_version": "1.0",
   "surface_1_skills": {
-    "cross_skill_overlap_ratio": 0.05653,
+    "cross_skill_overlap_ratio": 0.054036,
     "cross_skill_shared_shingles": 403,
-    "cross_skill_union_shingles": 7129,
+    "cross_skill_union_shingles": 7458,
     "files": [
       {
-        "bytes": 34148,
-        "chars": 34052,
-        "est_tokens": 11346,
-        "intra_file_duplication_ratio": 0.068162,
+        "bytes": 36760,
+        "chars": 36658,
+        "est_tokens": 12148,
+        "intra_file_duplication_ratio": 0.068259,
         "kind": "skill",
-        "lines": 217,
+        "lines": 225,
         "path": "skills/apply-flow/SKILL.md",
         "sections": [
           {
@@ -212,12 +217,12 @@
             "words": 44
           },
           {
-            "bytes": 2048,
-            "chars": 2048,
-            "est_tokens": 665,
+            "bytes": 2170,
+            "chars": 2170,
+            "est_tokens": 710,
             "heading": "Overview",
             "lines": 16,
-            "words": 268
+            "words": 280
           },
           {
             "bytes": 3091,
@@ -226,6 +231,14 @@
             "heading": "Model Tier Policy",
             "lines": 20,
             "words": 384
+          },
+          {
+            "bytes": 1547,
+            "chars": 1545,
+            "est_tokens": 490,
+            "heading": "Flow Config Policy",
+            "lines": 7,
+            "words": 183
           },
           {
             "bytes": 1301,
@@ -260,28 +273,28 @@
             "words": 473
           },
           {
-            "bytes": 3176,
-            "chars": 3172,
-            "est_tokens": 1053,
+            "bytes": 3267,
+            "chars": 3263,
+            "est_tokens": 1080,
             "heading": "Step 1: Resolve Execution Plan & Delegate `openspec apply`",
             "lines": 14,
-            "words": 380
+            "words": 390
           },
           {
-            "bytes": 3348,
-            "chars": 3348,
-            "est_tokens": 1123,
+            "bytes": 3336,
+            "chars": 3336,
+            "est_tokens": 1095,
             "heading": "Step 2: User's Manual Sync (`flow_config.py`)",
-            "lines": 10,
-            "words": 373
+            "lines": 11,
+            "words": 369
           },
           {
-            "bytes": 2930,
-            "chars": 2926,
-            "est_tokens": 968,
+            "bytes": 3610,
+            "chars": 3602,
+            "est_tokens": 1172,
             "heading": "Step 3: Independent Task-Completion Verification (Hard Gate)",
             "lines": 11,
-            "words": 368
+            "words": 436
           },
           {
             "bytes": 1164,
@@ -292,34 +305,34 @@
             "words": 137
           },
           {
-            "bytes": 6047,
-            "chars": 5985,
-            "est_tokens": 2062,
+            "bytes": 6139,
+            "chars": 6077,
+            "est_tokens": 2094,
             "heading": "Step 5: Commit Plan Gate (Simple Auto-Commit vs. Mandatory Approval)",
             "lines": 51,
-            "words": 723
+            "words": 731
           },
           {
-            "bytes": 2473,
-            "chars": 2463,
-            "est_tokens": 779,
+            "bytes": 2519,
+            "chars": 2509,
+            "est_tokens": 795,
             "heading": "Rationalizations to Reject",
             "lines": 13,
-            "words": 330
+            "words": 334
           },
           {
-            "bytes": 1478,
-            "chars": 1476,
-            "est_tokens": 455,
+            "bytes": 1524,
+            "chars": 1522,
+            "est_tokens": 471,
             "heading": "Red Flags \u2014 STOP Immediately",
             "lines": 9,
-            "words": 195
+            "words": 199
           }
         ],
         "skill": "apply-flow",
-        "total_shingles": 4680,
-        "unique_shingles": 4493,
-        "words": 4171
+        "total_shingles": 5025,
+        "unique_shingles": 4822,
+        "words": 4456
       },
       {
         "bytes": 9514,
@@ -599,10 +612,10 @@
         "words": 2851
       }
     ],
-    "total_bytes": 77102,
-    "total_chars": 76913,
-    "total_est_tokens": 25989,
-    "total_lines": 661
+    "total_bytes": 79714,
+    "total_chars": 79519,
+    "total_est_tokens": 26791,
+    "total_lines": 669
   },
   "surface_2_cli": {
     "static_lifecycle_command_refs": 33,
@@ -707,8 +720,8 @@
     "synthetic_output_total_est_tokens": 4705
   },
   "surface_3_subagents": {
-    "contract_total_bytes": 9454,
-    "contract_total_est_tokens": 3144,
+    "contract_total_bytes": 10213,
+    "contract_total_est_tokens": 3347,
     "pass_to_fail_ratio": 0.4783,
     "simulated_fail_payload": {
       "bytes": 976,
@@ -725,28 +738,28 @@
       "words": 67
     },
     "step_1_contract": {
-      "bytes": 3176,
-      "chars": 3172,
-      "est_tokens": 1053,
+      "bytes": 3267,
+      "chars": 3263,
+      "est_tokens": 1080,
       "heading": "Step 1: Resolve Execution Plan & Delegate `openspec apply`",
       "lines": 14,
-      "words": 380
+      "words": 390
     },
     "step_2_contract": {
-      "bytes": 3348,
-      "chars": 3348,
-      "est_tokens": 1123,
+      "bytes": 3336,
+      "chars": 3336,
+      "est_tokens": 1095,
       "heading": "Step 2: User's Manual Sync (`flow_config.py`)",
-      "lines": 10,
-      "words": 373
+      "lines": 11,
+      "words": 369
     },
     "step_3_contract": {
-      "bytes": 2930,
-      "chars": 2926,
-      "est_tokens": 968,
+      "bytes": 3610,
+      "chars": 3602,
+      "est_tokens": 1172,
       "heading": "Step 3: Independent Task-Completion Verification (Hard Gate)",
       "lines": 11,
-      "words": 368
+      "words": 436
     }
   },
   "surface_4_gates": {
@@ -774,15 +787,15 @@
         "words": 195
       },
       {
-        "bytes": 6047,
-        "chars": 5985,
-        "est_tokens": 2062,
+        "bytes": 6139,
+        "chars": 6077,
+        "est_tokens": 2094,
         "found": true,
         "has_no_reprint_rule": true,
         "lines": 51,
         "name": "apply-flow:step_5_commit_plan_gate",
         "path": "skills/apply-flow/SKILL.md",
-        "words": 723
+        "words": 731
       },
       {
         "bytes": 2143,
@@ -807,8 +820,8 @@
         "words": 293
       }
     ],
-    "gates_total_bytes": 14606,
-    "gates_total_est_tokens": 4788,
+    "gates_total_bytes": 14698,
+    "gates_total_est_tokens": 4820,
     "gates_with_no_reprint_rule": 5,
     "gates_without_no_reprint_rule": 0,
     "total_gates": 5
