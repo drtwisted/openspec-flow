@@ -13,7 +13,7 @@ You manage and inspect these files with the bundled Python 3 CLI:
 python3 skills/apply-flow/scripts/flow_config.py <command> [options]
 ```
 
-> **Note:** Automatic injection of `subagents:` instructions during `apply-flow` runs is not wired yet. This page documents configuring, validating, and resolving `flow-config.yaml` directly through `flow_config.py`.
+During `apply-flow` runs, `flow-config.yaml` is resolved once up front before Step 1 so Steps 1–3 share the effective `docs:` settings, end-user-only manual guardrails, and additive `subagents:` role instructions automatically.
 
 ## Usage
 
@@ -46,6 +46,14 @@ These flags work before or after any subcommand:
 - Use `--dry-run` on `init`, `set`, `unset`, or `reset` to preview the exact YAML output or deletion without making changes.
 - Removing the last item in a sparse file with `set --remove` behaves like `unset`: empty lists, roles, and `subagents:` are pruned, and if only `version` remains, the file is removed.
 
+### How `apply-flow` Uses `flow-config.yaml`
+
+- **Up-front resolution (before Step 1):** `apply-flow` resolves `flow-config.yaml` once before Step 1 starts and reuses the result across Steps 1–3 (refreshing only if Step 2 first-run template adoption creates or updates `openspec/flow-config.yaml`). Invalid YAML, unrunnable config tooling, or missing referenced instruction files fail fast and stop the workflow before Step 1 modifies code.
+- **Additive role instructions and path-referenced files:** For each spawned role—`implementer` (Step 1 and Step 3 fix-retries), `doc_writer` (Step 2), and `verifier` (Step 3)—`apply-flow` passes resolved inline `instructions` concisely and referenced `files` strictly by resolved file path (never pasting file contents). Roles with no configured instructions or files add no extra prompt overhead.
+- **Gate precedence:** Custom `subagents:` instructions augment task guidance only and never relax, override, or bypass mandatory verification, decision-tracking, or commit gates.
+- **User's Manual boundary and audit (Steps 2–3):** Step 2 (`User's Manual Sync`) reuses the resolved `docs:` settings and defaults strictly to **end-user experience only**—permitting user-facing CLI commands/flags, user-edited config keys/files, public APIs, workflows, copy-pasteable examples, and user-facing troubleshooting, while prohibiting internal source/module file paths, private function/class/helper names, internal data structures, and internal code architecture. Step 3 (`Independent Verification`) audits updated manual pages against the real changes and this boundary (as well as any `internal-only` skip), failing verification until unpermitted internal-detail leakage is fixed. To document internals intentionally for a repository, override this default explicitly in your project `template_path` or in `subagents.doc_writer` instructions/files.
+- **Commit Plan approval for config and instruction files (Step 5):** Creating or editing `openspec/flow-config.yaml`, the configured `template_path` (default `openspec/docs-template.md`), or any project file referenced in `subagents.*.files` is excluded from simple auto-commit and requires explicit Step 5 Commit Plan approval. Routine topic pages inside `manual_dir` remain eligible for simple auto-commit when no other approval triggers apply.
+
 ### Starter Topic Templates (`detect-docs`)
 
 When you run `detect-docs` (previewing with `--json` or saving with `--write-template <path>`), both `greenfield` and `brownfield` starter templates include:
@@ -53,7 +61,7 @@ When you run `detect-docs` (previewing with `--json` or saving with `--write-tem
 - **End-user-only audience guidance** placed directly below the `# <Topic Title>` header, stating that manual pages must cover the end-user experience only and must **not** include internal implementation details (internal modules, class/function names, private helpers, code architecture, or internal file paths) unless explicitly overridden.
 - **End-user-focused section hints** for each template heading (`Overview`, `Usage`, `Configuration`, `Examples`, `Troubleshooting`, `See Also`, and inferred brownfield headings), guiding documentation toward observable workflows, commands, configuration, examples, and recovery steps without internal implementation details.
 
-This starter template gives repositories a clear default baseline; automatic enforcement of template guidance during `apply-flow` runs is not wired yet.
+`apply-flow` enforces this end-user-only boundary by default during Step 2 drafting and Step 3 verification unless explicitly overridden via project `template_path` or `subagents.doc_writer` instructions.
 
 ## Configuration
 
@@ -263,7 +271,10 @@ Example JSON output from `resolve --role verifier --json` (selected fields; abbr
 - **Invalid `--role all` on `resolve`:** `all` is a shared inheritance layer, not a dispatchable role. Pass `implementer`, `doc_writer`, or `verifier` to `resolve --role`.
 - **Home-relative `~/` path rejected in project config:** `~/` paths are only allowed in the global `~/.config/openspec-flow/flow-config.yaml`. Use a repo-relative path in `openspec/flow-config.yaml`.
 - **Path traversal, backslash, or absolute path rejected:** Remove leading `/`, `..`, `.`, trailing slashes, backslashes, or Windows drive prefixes, and ensure symlinks stay inside the repository root (project) or global config / home directory (global).
-- **Missing referenced instruction file on `validate --strict` or `resolve`:** Confirm the file exists as a regular file at the resolved path shown in the error message. Use `show --layers` to inspect configured entries without failing on missing files.
+- **Missing referenced instruction file on `validate --strict`, `resolve`, or `apply-flow` startup:** Confirm the file exists as a regular file at the resolved path shown in the error message. Use `show --layers` to inspect configured entries without failing on missing files.
+- **`apply-flow` stops before Step 1 due to invalid YAML or config errors:** Run `flow_config.py validate --all --strict` to pinpoint syntax, schema, or path issues, fix the file (or remove stale entries with `set --remove` / `unset`), and retry.
+- **Step 3 verification fails due to internal-detail leakage in manual pages:** Remove internal source/module file paths, private function/class/helper names, internal data structures, and internal code architecture from updated pages under `manual_dir`, keeping content focused on end-user workflows, commands, configuration, examples, and troubleshooting—or add an explicit override in your project `template_path` or `subagents.doc_writer` instructions if your manual intentionally covers internals.
+- **Step 5 stops for Commit Plan approval after editing config, templates, or instruction files:** Creating or editing `openspec/flow-config.yaml`, `template_path`, or any project file referenced in `subagents.*.files` always requires explicit approval before committing. Review the Commit Plan and approve to commit locally.
 - **`--append` / `--remove` rejected on `docs.*`:** Those flags apply only to `subagents.<role>.instructions` and `subagents.<role>.files`. Omit them when setting `docs.*` keys, and pass exactly one value.
 - **Standalone `validate --path` resolves paths against the wrong base:** Files matching the active project `openspec/flow-config.yaml` or located inside a directory named `openspec` are validated as project scope; all other paths are validated as global scope. Pass `--openspec-dir` if your project config lives elsewhere.
 - **YAML syntax errors (`Tab characters`, `Invalid indentation`, `Duplicate key`):** Replace tabs with 2-space indentation, remove duplicate keys, and avoid unsupported YAML features (anchors, aliases, tags, merge keys, inline mappings, document markers).
