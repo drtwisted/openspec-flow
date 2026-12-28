@@ -61,12 +61,12 @@ GREENFIELD_HEADINGS = (
 )
 
 GREENFIELD_SECTION_HINTS: dict[str, str] = {
-    "Overview": "Summarize what this feature or workflow does and who it is for.",
-    "Usage": "Document the primary commands, workflows, or user interactions.",
-    "Configuration": "List relevant flags, config keys, defaults, and overrides.",
-    "Examples": "Provide concrete, copy-pasteable end-to-end examples.",
-    "Troubleshooting": "Document common failure modes, diagnostics, and recovery steps.",
-    "See Also": "Link related manual topics and reference documents.",
+    "Overview": "Summarize what this feature lets end users accomplish and when to use it (no internal implementation details).",
+    "Usage": "Document user-facing commands, workflows, and expected outcomes.",
+    "Configuration": "List user-facing flags, config keys, defaults, and overrides.",
+    "Examples": "Provide concrete, copy-pasteable end-to-end user examples.",
+    "Troubleshooting": "Document common user-facing errors, diagnostics, and recovery steps.",
+    "See Also": "Link related User's Manual topics and end-user reference guides.",
 }
 
 CANDIDATE_DOC_DIRS = ("docs", "documentation", "manual", "wiki")
@@ -1460,12 +1460,16 @@ def render_manual_template(headings: tuple[str, ...] | list[str], *, mode: str) 
         "# <Topic Title>",
         "",
         "<!-- User's Manual topic template (" + mode + ") -->",
+        "<!-- Audience: End-user experience only. Document user-facing workflows, commands, configuration, examples, and troubleshooting. Do NOT include internal implementation details (internal modules, class/function names, private helpers, code architecture, or internal file paths) unless explicitly overridden. -->",
         "",
     ]
     for heading in headings:
         lines.append(f"## {heading}")
         lines.append("")
-        hint = GREENFIELD_SECTION_HINTS.get(heading, f"Document {heading.lower()} details for this topic.")
+        hint = GREENFIELD_SECTION_HINTS.get(
+            heading,
+            f"Document user-facing {heading.lower()} details for this topic (no internal implementation details).",
+        )
         lines.append(f"<!-- {hint} -->")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
