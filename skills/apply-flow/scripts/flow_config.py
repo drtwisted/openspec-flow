@@ -30,8 +30,14 @@ DOCS_FIELD_ORDER = (
     "writer_band",
 )
 
-ALLOWED_TOP_KEYS = frozenset({"version", "docs"})
+SUBAGENT_ROLES = ("all", "implementer", "doc_writer", "verifier")
+DISPATCH_ROLES = ("implementer", "doc_writer", "verifier")
+SUBAGENT_FIELD_ORDER = ("instructions", "files")
+
+ALLOWED_TOP_KEYS = frozenset({"version", "docs", "subagents"})
 ALLOWED_DOCS_KEYS = frozenset(DOCS_FIELD_ORDER)
+ALLOWED_SUBAGENT_ROLES = frozenset(SUBAGENT_ROLES)
+ALLOWED_SUBAGENT_FIELDS = frozenset(SUBAGENT_FIELD_ORDER)
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "version": SCHEMA_VERSION,
@@ -110,6 +116,9 @@ class EffectiveConfig:
     provenance: dict[str, str] = field(default_factory=dict)
     global_layer: dict[str, Any] | None = None
     project_layer: dict[str, Any] | None = None
+    global_lines: dict[str, int] = field(default_factory=dict)
+    project_lines: dict[str, int] = field(default_factory=dict)
+    openspec_dir: Path | None = None
 
 
 @dataclass
@@ -263,6 +272,59 @@ def render_config_yaml(data: dict[str, Any], *, sparse: bool = False) -> str:
             lines.append("docs:")
             for key in ordered_keys:
                 lines.append(f"  {key}: {_format_yaml_scalar(docs[key])}")
+
+    subagents = data.get("subagents")
+    role_blocks: list[str] = []
+    if isinstance(subagents, dict) and subagents:
+        ordered_roles = [r for r in SUBAGENT_ROLES if r in subagents] + [
+            r for r in subagents.keys() if r not in SUBAGENT_ROLES
+        ]
+        for role in ordered_roles:
+            role_cfg = subagents[role]
+            if not isinstance(role_cfg, dict) or not role_cfg:
+                continue
+            ordered_fields = [f for f in SUBAGENT_FIELD_ORDER if f in role_cfg] + [
+                f for f in role_cfg.keys() if f not in SUBAGENT_FIELD_ORDER
+            ]
+            field_lines: list[str] = []
+            for field_name in ordered_fields:
+                items = role_cfg[field_name]
+                if isinstance(items, list):
+                    if items:
+                        field_lines.append(f"    {field_name}:")
+                        for item in items:
+                            field_lines.append(f"      - {_format_yaml_scalar(item)}")
+                    else:
+                        field_lines.append(f"    {field_name}: []")
+            if field_lines:
+                role_blocks.append(f"  {role}:")
+                role_blocks.extend(field_lines)
+
+    if role_blocks:
+        lines.append("")
+        if not sparse:
+            lines.append("# Optional per-role subagent instructions and instruction files.")
+        lines.append("subagents:")
+        lines.extend(role_blocks)
+    elif not sparse:
+        lines.extend(
+            [
+                "",
+                "# Optional per-role subagent instructions (roles: all, implementer, doc_writer, verifier).",
+                "# Project entries append additively after global entries.",
+                "# subagents:",
+                "#   all:",
+                "#     instructions:",
+                '#       - "Keep error messages concise and actionable."',
+                "#     files:",
+                '#       - "openspec/instructions/common.md"',
+                "#   verifier:",
+                "#     instructions:",
+                '#       - "Verify every CLI subcommand exit code."',
+                "#     files:",
+                '#       - "openspec/instructions/verifier.md"',
+            ]
+        )
 
     return "\n".join(lines) + "\n"
 
@@ -711,12 +773,102 @@ def validate_safe_relative_path(
     return []
 
 
+def validate_subagent_file_path(
+    value: Any,
+    *,
+    scope: str = "project",
+    field_name: str,
+    source: str = "<memory>",
+    line_no: int = 1,
+) -> list[str]:
+    """Validate a layer-aware subagent instruction file path."""
+    loc = f"{source}:{line_no}"
+    if not isinstance(value, str):
+        return [f"{loc}: '{field_name}' must be a non-empty file path string"]
+    if not value or not value.strip() or value != value.strip():
+        return [f"{loc}: '{field_name}' must be a non-empty file path without leading/trailing whitespace"]
+    if "\x00" in value or "\n" in value or "\r" in value:
+        return [f"{loc}: '{field_name}' contains invalid control characters"]
+    if "\\" in value:
+        return [f"{loc}: '{field_name}' must use forward slashes ('/'), not backslashes: '{value}'"]
+
+    if scope == "project":
+        if value == "~" or value.startswith("~/") or value.startswith("~"):
+            return [
+                f"{loc}: '{field_name}' must be a repo-relative path "
+                f"(home-relative '~/' paths are only allowed in global flow-config): '{value}'"
+            ]
+        return validate_safe_relative_path(
+            value,
+            field_name=field_name,
+            allow_subdirs=True,
+            source=source,
+            line_no=line_no,
+        )
+
+    if scope == "global":
+        if value in ("~", "~/"):
+            return [f"{loc}: '{field_name}' must specify a relative file path after '~/': '{value}'"]
+        if value.startswith("~/"):
+            return validate_safe_relative_path(
+                value[2:],
+                field_name=field_name,
+                allow_subdirs=True,
+                source=source,
+                line_no=line_no,
+            )
+        if value.startswith("~"):
+            return [
+                f"{loc}: '{field_name}' must be relative to the global config directory or start with '~/': '{value}'"
+            ]
+        return validate_safe_relative_path(
+            value,
+            field_name=field_name,
+            allow_subdirs=True,
+            source=source,
+            line_no=line_no,
+        )
+
+    return [f"{loc}: Unknown scope '{scope}' for '{field_name}'"]
+
+
+def resolve_subagent_file_path(
+    raw_path: str,
+    *,
+    scope: str,
+    global_path: Path,
+    openspec_dir: Path | None,
+) -> Path:
+    """Resolve a validated subagent instruction file path safely within its scope root."""
+    if scope == "project":
+        base = openspec_dir.parent.resolve() if openspec_dir is not None else Path.cwd().resolve()
+        candidate = (base / raw_path).resolve()
+    elif scope == "global":
+        if raw_path.startswith("~/"):
+            base = Path.home().resolve()
+            candidate = (base / raw_path[2:]).resolve()
+        else:
+            base = global_path.parent.resolve()
+            candidate = (base / raw_path).resolve()
+    else:
+        raise FlowConfigError(f"Unknown subagent file scope '{scope}'")
+
+    try:
+        candidate.relative_to(base)
+    except ValueError as exc:
+        raise FlowConfigError(
+            f"Subagent file path '{raw_path}' ({scope} scope) resolves outside allowed root {base}: {candidate}"
+        ) from exc
+    return candidate
+
+
 def validate_config_layer(
     data: dict[str, Any],
     *,
     source: str = "<memory>",
     line_map: dict[str, int] | None = None,
     require_complete: bool = False,
+    scope: str = "project",
 ) -> list[str]:
     """Validate a single flow-config layer (or merged config when require_complete=True)."""
     errors: list[str] = []
@@ -819,6 +971,109 @@ def validate_config_layer(
     elif require_complete:
         errors.append(f"{source}:1: Missing required top-level key 'docs'")
 
+    if "subagents" in data:
+        subagents = data["subagents"]
+        if not isinstance(subagents, dict):
+            errors.append(f"{source}:{_line('subagents')}: 'subagents' must be a YAML mapping")
+        else:
+            for role, role_cfg in subagents.items():
+                role_dotted = f"subagents.{role}"
+                role_line = _line(role_dotted)
+                if role not in ALLOWED_SUBAGENT_ROLES:
+                    errors.append(
+                        f"{source}:{role_line}: Unknown subagent role '{role}' "
+                        f"(allowed: {', '.join(SUBAGENT_ROLES)})"
+                    )
+                    continue
+                if not isinstance(role_cfg, dict):
+                    errors.append(f"{source}:{role_line}: '{role_dotted}' must be a YAML mapping")
+                    continue
+                for field_name, field_val in role_cfg.items():
+                    field_dotted = f"{role_dotted}.{field_name}"
+                    field_line = _line(field_dotted)
+                    if field_name not in ALLOWED_SUBAGENT_FIELDS:
+                        errors.append(
+                            f"{source}:{field_line}: Unknown key '{field_dotted}' "
+                            f"(allowed: {', '.join(SUBAGENT_FIELD_ORDER)})"
+                        )
+                        continue
+                    if not isinstance(field_val, list):
+                        errors.append(
+                            f"{source}:{field_line}: '{field_dotted}' must be a YAML list of strings"
+                        )
+                        continue
+                    for idx, item in enumerate(field_val):
+                        item_dotted = f"{field_dotted}[{idx}]"
+                        item_line = lines.get(item_dotted, field_line)
+                        if field_name == "instructions":
+                            if not isinstance(item, str) or not item.strip():
+                                errors.append(
+                                    f"{source}:{item_line}: '{item_dotted}' must be a non-empty string"
+                                )
+                            elif "\x00" in item:
+                                errors.append(
+                                    f"{source}:{item_line}: '{item_dotted}' contains invalid control characters"
+                                )
+                        elif field_name == "files":
+                            errors.extend(
+                                validate_subagent_file_path(
+                                    item,
+                                    scope=scope,
+                                    field_name=item_dotted,
+                                    source=source,
+                                    line_no=item_line,
+                                )
+                            )
+
+    return errors
+
+
+def validate_subagent_files_exist(
+    layer_data: dict[str, Any] | None,
+    *,
+    scope: str,
+    source: str,
+    line_map: dict[str, int] | None,
+    global_path: Path,
+    openspec_dir: Path | None,
+    roles: tuple[str, ...] | None = None,
+) -> list[str]:
+    """Verify every configured subagent file path in a layer resolves to an existing regular file."""
+    if not layer_data:
+        return []
+    subagents = layer_data.get("subagents")
+    if not isinstance(subagents, dict):
+        return []
+
+    errors: list[str] = []
+    lines = line_map or {}
+    target_roles = roles if roles is not None else SUBAGENT_ROLES
+
+    for role in target_roles:
+        role_cfg = subagents.get(role)
+        if not isinstance(role_cfg, dict):
+            continue
+        files = role_cfg.get("files")
+        if not isinstance(files, list):
+            continue
+        for idx, raw_path in enumerate(files):
+            item_dotted = f"subagents.{role}.files[{idx}]"
+            lno = lines.get(item_dotted, lines.get(f"subagents.{role}.files", 1))
+            try:
+                resolved = resolve_subagent_file_path(
+                    raw_path,
+                    scope=scope,
+                    global_path=global_path,
+                    openspec_dir=openspec_dir,
+                )
+            except FlowConfigError as exc:
+                errors.append(f"{source}:{lno}: {exc}")
+                continue
+            if not resolved.is_file():
+                errors.append(
+                    f"{source}:{lno}: Referenced subagent instruction file not found: "
+                    f"'{raw_path}' (resolved: {resolved})"
+                )
     return errors
 
 
@@ -827,20 +1082,24 @@ def validate_config_layer(
 # ---------------------------------------------------------------------------
 
 
-def _load_and_validate_file(path: Path) -> tuple[dict[str, Any] | None, list[str]]:
+def _load_and_validate_file(
+    path: Path, *, scope: str = "project"
+) -> tuple[dict[str, Any] | None, dict[str, int], list[str]]:
     try:
         raw = path.read_text(encoding="utf-8")
     except OSError as exc:
-        return None, [f"{path}:1: Failed to read config file: {exc}"]
+        return None, {}, [f"{path}:1: Failed to read config file: {exc}"]
 
     data, line_map, parse_errors = parse_config_yaml(raw, source=str(path))
     if parse_errors:
-        return None, parse_errors
+        return None, line_map, parse_errors
 
-    schema_errors = validate_config_layer(data, source=str(path), line_map=line_map, require_complete=False)
+    schema_errors = validate_config_layer(
+        data, source=str(path), line_map=line_map, require_complete=False, scope=scope
+    )
     if schema_errors:
-        return None, schema_errors
-    return data, []
+        return None, line_map, schema_errors
+    return data, line_map, []
 
 
 def merge_layers(
@@ -878,10 +1137,13 @@ def load_effective_config(
     active_sources: list[Path] = []
     global_layer: dict[str, Any] | None = None
     project_layer: dict[str, Any] | None = None
+    global_lines: dict[str, int] = {}
+    project_lines: dict[str, int] = {}
 
     if resolved_global.is_file():
         checked_paths.append(resolved_global)
-        g_data, g_errs = _load_and_validate_file(resolved_global)
+        g_data, g_lines, g_errs = _load_and_validate_file(resolved_global, scope="global")
+        global_lines = g_lines
         if g_errs:
             errors.extend(g_errs)
         else:
@@ -890,7 +1152,8 @@ def load_effective_config(
 
     if project_path is not None and project_path.is_file():
         checked_paths.append(project_path)
-        p_data, p_errs = _load_and_validate_file(project_path)
+        p_data, p_lines, p_errs = _load_and_validate_file(project_path, scope="project")
+        project_lines = p_lines
         if p_errs:
             errors.extend(p_errs)
         else:
@@ -912,7 +1175,156 @@ def load_effective_config(
         provenance=provenance,
         global_layer=global_layer,
         project_layer=project_layer,
+        global_lines=global_lines,
+        project_lines=project_lines,
+        openspec_dir=openspec_dir,
     )
+
+
+def resolve_role_instructions(
+    effective: EffectiveConfig,
+    role: str,
+    *,
+    check_exists: bool = True,
+) -> dict[str, Any]:
+    """Compose effective subagent instructions & files additively for a dispatchable role."""
+    if role not in DISPATCH_ROLES:
+        raise FlowConfigError(
+            f"Invalid subagent role '{role}'; allowed roles: {', '.join(DISPATCH_ROLES)}"
+        )
+
+    if check_exists:
+        exist_errors: list[str] = []
+        exist_errors.extend(
+            validate_subagent_files_exist(
+                effective.global_layer,
+                scope="global",
+                source=str(effective.global_path),
+                line_map=effective.global_lines,
+                global_path=effective.global_path,
+                openspec_dir=effective.openspec_dir,
+                roles=("all", role),
+            )
+        )
+        if effective.project_path is not None:
+            exist_errors.extend(
+                validate_subagent_files_exist(
+                    effective.project_layer,
+                    scope="project",
+                    source=str(effective.project_path),
+                    line_map=effective.project_lines,
+                    global_path=effective.global_path,
+                    openspec_dir=effective.openspec_dir,
+                    roles=("all", role),
+                )
+            )
+        if exist_errors:
+            raise FlowConfigError(
+                "Missing or invalid subagent instruction file(s):\n- " + "\n- ".join(exist_errors)
+            )
+
+    instructions: list[str] = []
+    files: list[str] = []
+    instruction_entries: list[dict[str, str]] = []
+    file_entries: list[dict[str, str]] = []
+    seen_instructions: set[str] = set()
+    seen_files: set[str] = set()
+
+    composition_order = (
+        ("global", effective.global_layer, "all"),
+        ("project", effective.project_layer, "all"),
+        ("global", effective.global_layer, role),
+        ("project", effective.project_layer, role),
+    )
+
+    for layer_name, layer_data, role_key in composition_order:
+        if not layer_data:
+            continue
+        subagents = layer_data.get("subagents")
+        if not isinstance(subagents, dict):
+            continue
+        role_cfg = subagents.get(role_key)
+        if not isinstance(role_cfg, dict):
+            continue
+
+        raw_instructions = role_cfg.get("instructions")
+        if isinstance(raw_instructions, list):
+            for text in raw_instructions:
+                if text not in seen_instructions:
+                    seen_instructions.add(text)
+                    instructions.append(text)
+                    instruction_entries.append(
+                        {"text": text, "layer": layer_name, "role": role_key}
+                    )
+
+        raw_files = role_cfg.get("files")
+        if isinstance(raw_files, list):
+            for raw_path in raw_files:
+                resolved_path = str(
+                    resolve_subagent_file_path(
+                        raw_path,
+                        scope=layer_name,
+                        global_path=effective.global_path,
+                        openspec_dir=effective.openspec_dir,
+                    )
+                )
+                if resolved_path not in seen_files:
+                    seen_files.add(resolved_path)
+                    files.append(resolved_path)
+                    file_entries.append(
+                        {
+                            "path": raw_path,
+                            "resolved_path": resolved_path,
+                            "layer": layer_name,
+                            "role": role_key,
+                        }
+                    )
+
+    return {
+        "instructions": instructions,
+        "files": files,
+        "instruction_entries": instruction_entries,
+        "file_entries": file_entries,
+    }
+
+
+def resolve_all_role_instructions(
+    effective: EffectiveConfig,
+    *,
+    check_exists: bool = True,
+) -> dict[str, dict[str, Any]]:
+    """Resolve additive instructions & files for all dispatchable subagent roles."""
+    if check_exists:
+        exist_errors: list[str] = []
+        exist_errors.extend(
+            validate_subagent_files_exist(
+                effective.global_layer,
+                scope="global",
+                source=str(effective.global_path),
+                line_map=effective.global_lines,
+                global_path=effective.global_path,
+                openspec_dir=effective.openspec_dir,
+            )
+        )
+        if effective.project_path is not None:
+            exist_errors.extend(
+                validate_subagent_files_exist(
+                    effective.project_layer,
+                    scope="project",
+                    source=str(effective.project_path),
+                    line_map=effective.project_lines,
+                    global_path=effective.global_path,
+                    openspec_dir=effective.openspec_dir,
+                )
+            )
+        if exist_errors:
+            raise FlowConfigError(
+                "Missing or invalid subagent instruction file(s):\n- " + "\n- ".join(exist_errors)
+            )
+    return {
+        role: resolve_role_instructions(effective, role, check_exists=False)
+        for role in DISPATCH_ROLES
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -947,15 +1359,38 @@ def _coerce_field_value(field: str, raw_value: str) -> Any:
     return raw_value
 
 
-def _parse_set_key(key: str) -> str:
-    if not key.startswith("docs."):
-        allowed = ", ".join(f"docs.{f}" for f in DOCS_FIELD_ORDER)
-        raise FlowConfigError(f"Unknown key '{key}'; valid keys are: {allowed}")
-    field = key[len("docs.") :]
-    if field not in ALLOWED_DOCS_KEYS:
-        allowed = ", ".join(f"docs.{f}" for f in DOCS_FIELD_ORDER)
-        raise FlowConfigError(f"Unknown key '{key}'; valid keys are: {allowed}")
-    return field
+def _valid_key_examples(allow_sections: bool = False) -> str:
+    docs_keys = ", ".join(f"docs.{f}" for f in DOCS_FIELD_ORDER)
+    sub_keys = "subagents.<role>.{instructions,files}"
+    roles = "|".join(SUBAGENT_ROLES)
+    if allow_sections:
+        return f"docs, {docs_keys}, subagents, subagents.<role>, {sub_keys} (role in {roles})"
+    return f"{docs_keys}, {sub_keys} (role in {roles})"
+
+
+def _parse_key_path(
+    key: str, *, allow_sections: bool = False
+) -> tuple[str, str | None, str | None]:
+    parts = key.split(".")
+    if parts[0] == "docs":
+        if len(parts) == 1 and allow_sections:
+            return ("docs", None, None)
+        if len(parts) == 2 and parts[1] in ALLOWED_DOCS_KEYS:
+            return ("docs", parts[1], None)
+    elif parts[0] == "subagents":
+        if len(parts) == 1 and allow_sections:
+            return ("subagents", None, None)
+        if len(parts) == 2 and allow_sections and parts[1] in ALLOWED_SUBAGENT_ROLES:
+            return ("subagents", parts[1], None)
+        if (
+            len(parts) == 3
+            and parts[1] in ALLOWED_SUBAGENT_ROLES
+            and parts[2] in ALLOWED_SUBAGENT_FIELDS
+        ):
+            return ("subagents", parts[1], parts[2])
+    raise FlowConfigError(
+        f"Unknown key '{key}'; valid keys are: {_valid_key_examples(allow_sections=allow_sections)}"
+    )
 
 
 def _validate_candidate_and_merge(
@@ -970,14 +1405,18 @@ def _validate_candidate_and_merge(
     """Validate mutated layer and resulting merged config in memory; return rendered YAML or None."""
     rendered: str | None = None
     if candidate is not None:
-        layer_errs = validate_config_layer(candidate, source=str(target), require_complete=False)
+        layer_errs = validate_config_layer(
+            candidate, source=str(target), require_complete=False, scope=scope
+        )
         if layer_errs:
             raise FlowConfigError("Validation failed:\n- " + "\n- ".join(layer_errs))
         rendered = render_config_yaml(candidate, sparse=sparse)
         parsed, line_map, parse_errs = parse_config_yaml(rendered, source=str(target))
         if parse_errs:
             raise FlowConfigError("Rendered YAML failed to parse:\n- " + "\n- ".join(parse_errs))
-        rt_errs = validate_config_layer(parsed, source=str(target), line_map=line_map, require_complete=False)
+        rt_errs = validate_config_layer(
+            parsed, source=str(target), line_map=line_map, require_complete=False, scope=scope
+        )
         if rt_errs:
             raise FlowConfigError("Rendered YAML failed validation:\n- " + "\n- ".join(rt_errs))
 
@@ -990,14 +1429,14 @@ def _validate_candidate_and_merge(
     if scope == "global":
         other_global = candidate
         if project_path is not None and project_path.is_file():
-            p_data, p_errs = _load_and_validate_file(project_path)
+            p_data, _, p_errs = _load_and_validate_file(project_path, scope="project")
             if p_errs:
                 raise FlowConfigError("Existing project flow-config is invalid:\n- " + "\n- ".join(p_errs))
             other_project = p_data
     else:
         other_project = candidate
         if resolved_global.is_file():
-            g_data, g_errs = _load_and_validate_file(resolved_global)
+            g_data, _, g_errs = _load_and_validate_file(resolved_global, scope="global")
             if g_errs:
                 raise FlowConfigError("Existing global flow-config is invalid:\n- " + "\n- ".join(g_errs))
             other_global = g_data
@@ -1211,6 +1650,7 @@ def cmd_show(
     project_path_str = str(effective.project_path) if effective.project_path is not None else None
     docs = copy.deepcopy(effective.config["docs"])
     provenance = dict(effective.provenance)
+    resolved_subagents = resolve_all_role_instructions(effective, check_exists=False)
 
     payload: dict[str, Any] = {
         "version": effective.config["version"],
@@ -1219,9 +1659,14 @@ def cmd_show(
         "global_path": str(effective.global_path),
         "project_path": project_path_str,
         "docs": docs,
+        "subagents": resolved_subagents,
     }
     if show_layers:
         payload["provenance"] = provenance
+        payload["subagent_layers"] = {
+            "global": copy.deepcopy((effective.global_layer or {}).get("subagents") or {}),
+            "project": copy.deepcopy((effective.project_layer or {}).get("subagents") or {}),
+        }
 
     status_label = "configured" if effective.configured else "unconfigured (built-in defaults)"
     sources_label = ", ".join(sources) if sources else "none"
@@ -1255,6 +1700,30 @@ def cmd_show(
             val_str = "true" if docs[key] is True else ("false" if docs[key] is False else str(docs[key]))
             lines.append(f"| {dotted} | {val_str} |")
 
+    any_subagents = any(
+        resolved_subagents[role]["instructions"] or resolved_subagents[role]["files"]
+        for role in DISPATCH_ROLES
+    )
+    lines.append("")
+    if not any_subagents:
+        lines.append("Subagent instructions: none configured")
+    else:
+        lines.append("Subagent instructions:")
+        for role in DISPATCH_ROLES:
+            entry = resolved_subagents[role]
+            if not entry["instructions"] and not entry["files"]:
+                continue
+            lines.append(
+                f"- {role}: {len(entry['instructions'])} instruction(s), {len(entry['files'])} file(s)"
+            )
+            if show_layers:
+                for inst in entry["instruction_entries"]:
+                    lines.append(f"  - [{inst['layer']}/{inst['role']}] {inst['text']}")
+                for f_item in entry["file_entries"]:
+                    lines.append(
+                        f"  - [{f_item['layer']}/{f_item['role']}] file: {f_item['path']} -> {f_item['resolved_path']}"
+                    )
+
     emit_output(payload, "\n".join(lines), as_json)
     return 0
 
@@ -1282,6 +1751,12 @@ def cmd_resolve(
         docs["capture"] = override_capture
         provenance["docs.capture"] = "session"
 
+    target_role = getattr(args, "role", None)
+    if target_role is not None and target_role not in DISPATCH_ROLES:
+        raise FlowConfigError(
+            f"Invalid --role '{target_role}'; allowed values: {', '.join(DISPATCH_ROLES)}"
+        )
+
     capture_source = provenance["docs.capture"]
     payload: dict[str, Any] = {
         "capture": docs["capture"],
@@ -1296,15 +1771,37 @@ def cmd_resolve(
         "provenance": provenance,
     }
     exclude_str = "true" if docs["exclude_internal"] else "false"
-    text = (
+    text_lines = [
         f"capture={docs['capture']} (source={capture_source}), "
         f"manual_dir={docs['manual_dir']}, "
         f"template_path={docs['template_path']}, "
         f"index_file={docs['index_file']}, "
         f"exclude_internal={exclude_str}, "
         f"writer_band={docs['writer_band']}"
-    )
-    emit_output(payload, text, as_json)
+    ]
+
+    if target_role is not None:
+        role_data = resolve_role_instructions(effective, target_role, check_exists=True)
+        payload["role"] = target_role
+        payload["instructions"] = role_data["instructions"]
+        payload["files"] = role_data["files"]
+        payload["instruction_entries"] = role_data["instruction_entries"]
+        payload["file_entries"] = role_data["file_entries"]
+        text_lines.append(
+            f"role={target_role}: {len(role_data['instructions'])} instruction(s), "
+            f"{len(role_data['files'])} file(s)"
+        )
+        for inst in role_data["instruction_entries"]:
+            text_lines.append(f"  - [{inst['layer']}/{inst['role']}] {inst['text']}")
+        for f_item in role_data["file_entries"]:
+            text_lines.append(
+                f"  - [{f_item['layer']}/{f_item['role']}] file: {f_item['resolved_path']}"
+            )
+    else:
+        subagents_data = resolve_all_role_instructions(effective, check_exists=True)
+        payload["subagents"] = subagents_data
+
+    emit_output(payload, "\n".join(text_lines), as_json)
     return 0
 
 
@@ -1317,6 +1814,7 @@ def cmd_validate(
     errors: list[str] = []
     checked_paths: list[str] = []
     configured = False
+    strict = bool(args.strict)
 
     if args.path is not None:
         target = Path(args.path).expanduser()
@@ -1325,13 +1823,61 @@ def cmd_validate(
             errors.append(f"{target}:1: Flow-config file not found")
         else:
             configured = True
-            _, file_errors = _load_and_validate_file(target)
+            resolved_target = target.resolve()
+            resolved_global = resolve_global_config_path(global_path)
+            if openspec_dir is not None and resolved_target == (openspec_dir / "flow-config.yaml").resolve():
+                path_scope = "project"
+                effective_openspec = openspec_dir
+            elif resolved_target == resolved_global:
+                path_scope = "global"
+                effective_openspec = openspec_dir
+            elif resolved_target.parent.name == "openspec":
+                path_scope = "project"
+                effective_openspec = resolved_target.parent
+            else:
+                path_scope = "global"
+                effective_openspec = openspec_dir
+
+            file_data, file_lines, file_errors = _load_and_validate_file(target, scope=path_scope)
             errors.extend(file_errors)
+            if strict and not file_errors and file_data is not None:
+                errors.extend(
+                    validate_subagent_files_exist(
+                        file_data,
+                        scope=path_scope,
+                        source=str(target),
+                        line_map=file_lines,
+                        global_path=resolved_target if path_scope == "global" else resolved_global,
+                        openspec_dir=effective_openspec,
+                    )
+                )
     else:
         effective = load_effective_config(openspec_dir, global_path=global_path)
         checked_paths = [str(p) for p in effective.checked_paths]
         configured = effective.configured
         errors.extend(effective.errors)
+        if strict and not errors:
+            errors.extend(
+                validate_subagent_files_exist(
+                    effective.global_layer,
+                    scope="global",
+                    source=str(effective.global_path),
+                    line_map=effective.global_lines,
+                    global_path=effective.global_path,
+                    openspec_dir=effective.openspec_dir,
+                )
+            )
+            if effective.project_path is not None:
+                errors.extend(
+                    validate_subagent_files_exist(
+                        effective.project_layer,
+                        scope="project",
+                        source=str(effective.project_path),
+                        line_map=effective.project_lines,
+                        global_path=effective.global_path,
+                        openspec_dir=effective.openspec_dir,
+                    )
+                )
 
     ok = len(errors) == 0
     payload = {
@@ -1411,21 +1957,190 @@ def cmd_set(
 ) -> int:
     scope, target = _resolve_scope_target(bool(args.project), openspec_dir, global_path)
     dry_run = bool(args.dry_run)
-    field_name = _parse_set_key(args.key)
-    coerced = _coerce_field_value(field_name, args.value)
+    do_append = bool(getattr(args, "append", False))
+    do_remove = bool(getattr(args, "remove", False))
+    raw_values: list[str] = list(args.values)
+    section, part1, part2 = _parse_key_path(args.key, allow_sections=False)
+
+    if section == "docs":
+        assert part1 is not None
+        if do_append or do_remove:
+            raise FlowConfigError(
+                f"--append and --remove are only supported for list keys "
+                f"(subagents.<role>.instructions / subagents.<role>.files), not '{args.key}'"
+            )
+        if len(raw_values) != 1:
+            raise FlowConfigError(
+                f"Key '{args.key}' expects exactly 1 value, got {len(raw_values)}"
+            )
+        coerced: Any = _coerce_field_value(part1, raw_values[0])
+
+        if target.is_file():
+            existing, _, errs = _load_and_validate_file(target, scope=scope)
+            if errs:
+                raise FlowConfigError("Existing flow-config is invalid:\n- " + "\n- ".join(errs))
+            candidate = copy.deepcopy(existing) if existing is not None else {}
+        else:
+            candidate = {"version": SCHEMA_VERSION, "docs": {}}
+
+        candidate.setdefault("version", SCHEMA_VERSION)
+        if not isinstance(candidate.get("docs"), dict):
+            candidate["docs"] = {}
+        candidate["docs"][part1] = coerced
+
+        rendered_yaml = _validate_candidate_and_merge(
+            scope,
+            target,
+            candidate,
+            openspec_dir,
+            global_path=global_path,
+            sparse=(scope == "project"),
+        )
+        assert rendered_yaml is not None
+
+        if not dry_run:
+            atomic_write_text(target, rendered_yaml)
+
+        payload = {
+            "path": str(target),
+            "scope": scope,
+            "key": args.key,
+            "value": coerced,
+            "changed": True,
+            "deleted": False,
+            "dry_run": dry_run,
+            "valid": True,
+            "yaml": rendered_yaml,
+        }
+        if dry_run:
+            text = f"[dry-run] Would set '{args.key}' in {scope} flow-config at {target}\n\n{rendered_yaml.rstrip()}"
+        else:
+            text = f"Set '{args.key}' = {coerced!r} in {scope} flow-config at {target}"
+        emit_output(payload, text, as_json)
+        return 0
+
+    # subagents.<role>.<field>
+    assert part1 is not None and part2 is not None
+    role, field_name = part1, part2
 
     if target.is_file():
-        existing, errs = _load_and_validate_file(target)
+        existing, _, errs = _load_and_validate_file(target, scope=scope)
         if errs:
             raise FlowConfigError("Existing flow-config is invalid:\n- " + "\n- ".join(errs))
-        candidate = copy.deepcopy(existing) if existing is not None else {}
+        candidate = copy.deepcopy(existing) if existing is not None else {"version": SCHEMA_VERSION}
     else:
-        candidate = {"version": SCHEMA_VERSION, "docs": {}}
+        candidate = {"version": SCHEMA_VERSION}
+
+    subagents = candidate.get("subagents")
+    existing_list: list[str] = []
+    if isinstance(subagents, dict):
+        role_cfg = subagents.get(role)
+        if isinstance(role_cfg, dict) and isinstance(role_cfg.get(field_name), list):
+            existing_list = list(role_cfg[field_name])
+
+    if do_remove:
+        remove_set = set(raw_values)
+        new_list = [item for item in existing_list if item not in remove_set]
+        if new_list == existing_list:
+            payload = {
+                "path": str(target),
+                "scope": scope,
+                "key": args.key,
+                "value": existing_list,
+                "changed": False,
+                "deleted": False,
+                "dry_run": dry_run,
+                "action": "noop",
+                "valid": True,
+            }
+            text = f"No change: value(s) not present in '{args.key}' at {target}"
+            emit_output(payload, text, as_json)
+            return 0
+
+        if new_list:
+            candidate["subagents"][role][field_name] = new_list
+        else:
+            del candidate["subagents"][role][field_name]
+            if not candidate["subagents"][role]:
+                del candidate["subagents"][role]
+            if not candidate["subagents"]:
+                del candidate["subagents"]
+
+        remaining_non_version = [k for k in candidate.keys() if k != "version"]
+        if not remaining_non_version:
+            _validate_candidate_and_merge(
+                scope,
+                target,
+                None,
+                openspec_dir,
+                global_path=global_path,
+                sparse=(scope == "project"),
+            )
+            if not dry_run and target.is_file():
+                target.unlink()
+            payload = {
+                "path": str(target),
+                "scope": scope,
+                "key": args.key,
+                "value": [],
+                "changed": True,
+                "deleted": True,
+                "dry_run": dry_run,
+                "action": "deleted",
+                "valid": True,
+            }
+            if dry_run:
+                text = f"[dry-run] Would remove item(s) from '{args.key}' and remove empty {scope} flow-config at {target}"
+            else:
+                text = f"Removed item(s) from '{args.key}' and removed empty {scope} flow-config at {target}"
+            emit_output(payload, text, as_json)
+            return 0
+
+        candidate.setdefault("version", SCHEMA_VERSION)
+        rendered_yaml = _validate_candidate_and_merge(
+            scope,
+            target,
+            candidate,
+            openspec_dir,
+            global_path=global_path,
+            sparse=(scope == "project"),
+        )
+        assert rendered_yaml is not None
+        if not dry_run:
+            atomic_write_text(target, rendered_yaml)
+        payload = {
+            "path": str(target),
+            "scope": scope,
+            "key": args.key,
+            "value": new_list,
+            "changed": True,
+            "deleted": False,
+            "dry_run": dry_run,
+            "action": "updated",
+            "valid": True,
+            "yaml": rendered_yaml,
+        }
+        if dry_run:
+            text = f"[dry-run] Would remove item(s) from '{args.key}' in {scope} flow-config at {target}\n\n{rendered_yaml.rstrip()}"
+        else:
+            text = f"Updated '{args.key}' = {new_list!r} in {scope} flow-config at {target}"
+        emit_output(payload, text, as_json)
+        return 0
+
+    if do_append:
+        new_list = list(existing_list)
+        for val in raw_values:
+            if val not in new_list:
+                new_list.append(val)
+    else:
+        new_list = list(dict.fromkeys(raw_values))
 
     candidate.setdefault("version", SCHEMA_VERSION)
-    if not isinstance(candidate.get("docs"), dict):
-        candidate["docs"] = {}
-    candidate["docs"][field_name] = coerced
+    if not isinstance(candidate.get("subagents"), dict):
+        candidate["subagents"] = {}
+    if not isinstance(candidate["subagents"].get(role), dict):
+        candidate["subagents"][role] = {}
+    candidate["subagents"][role][field_name] = new_list
 
     rendered_yaml = _validate_candidate_and_merge(
         scope,
@@ -1444,16 +2159,18 @@ def cmd_set(
         "path": str(target),
         "scope": scope,
         "key": args.key,
-        "value": coerced,
+        "value": new_list,
         "changed": True,
+        "deleted": False,
         "dry_run": dry_run,
+        "action": "updated",
         "valid": True,
         "yaml": rendered_yaml,
     }
     if dry_run:
         text = f"[dry-run] Would set '{args.key}' in {scope} flow-config at {target}\n\n{rendered_yaml.rstrip()}"
     else:
-        text = f"Set '{args.key}' = {coerced!r} in {scope} flow-config at {target}"
+        text = f"Set '{args.key}' = {new_list!r} in {scope} flow-config at {target}"
     emit_output(payload, text, as_json)
     return 0
 
@@ -1468,10 +2185,7 @@ def cmd_unset(
     dry_run = bool(args.dry_run)
 
     key = args.key
-    if key != "docs":
-        field_name: str | None = _parse_set_key(key)
-    else:
-        field_name = None
+    section, part1, part2 = _parse_key_path(key, allow_sections=True)
 
     if not target.is_file():
         payload = {
@@ -1488,23 +2202,47 @@ def cmd_unset(
         emit_output(payload, text, as_json)
         return 0
 
-    existing, errs = _load_and_validate_file(target)
+    existing, _, errs = _load_and_validate_file(target, scope=scope)
     if errs:
         raise FlowConfigError("Existing flow-config is invalid:\n- " + "\n- ".join(errs))
     candidate = copy.deepcopy(existing) if existing is not None else {}
 
     changed = False
-    if field_name is None:
-        if "docs" in candidate:
-            del candidate["docs"]
-            changed = True
-    else:
-        docs = candidate.get("docs")
-        if isinstance(docs, dict) and field_name in docs:
-            del docs[field_name]
-            changed = True
-            if not docs:
+    if section == "docs":
+        if part1 is None:
+            if "docs" in candidate:
                 del candidate["docs"]
+                changed = True
+        else:
+            docs = candidate.get("docs")
+            if isinstance(docs, dict) and part1 in docs:
+                del docs[part1]
+                changed = True
+                if not docs:
+                    del candidate["docs"]
+    elif section == "subagents":
+        if part1 is None:
+            if "subagents" in candidate:
+                del candidate["subagents"]
+                changed = True
+        elif part2 is None:
+            subagents = candidate.get("subagents")
+            if isinstance(subagents, dict) and part1 in subagents:
+                del subagents[part1]
+                changed = True
+                if not subagents:
+                    del candidate["subagents"]
+        else:
+            subagents = candidate.get("subagents")
+            if isinstance(subagents, dict):
+                role_cfg = subagents.get(part1)
+                if isinstance(role_cfg, dict) and part2 in role_cfg:
+                    del role_cfg[part2]
+                    changed = True
+                    if not role_cfg:
+                        del subagents[part1]
+                    if not subagents:
+                        del candidate["subagents"]
 
     if not changed:
         payload = {
@@ -1773,13 +2511,18 @@ def build_parser() -> argparse.ArgumentParser:
     # resolve
     p_resolve = subparsers.add_parser(
         "resolve",
-        help="Resolve effective docs settings with optional non-mutating session override.",
+        help="Resolve effective docs and subagent settings with optional session override.",
     )
     add_common_flags(p_resolve, suppress_defaults=True)
     p_resolve.add_argument(
         "--override-capture",
         default=None,
         help=f"Session-only capture override ({', '.join(VALID_CAPTURE_MODES)}).",
+    )
+    p_resolve.add_argument(
+        "--role",
+        default=None,
+        help=f"Resolve additive subagent instructions & files for a dispatchable role ({', '.join(DISPATCH_ROLES)}).",
     )
 
     # init
@@ -1826,6 +2569,17 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Mutate sparse project openspec/flow-config.yaml.",
     )
+    set_mode = p_set.add_mutually_exclusive_group()
+    set_mode.add_argument(
+        "--append",
+        action="store_true",
+        help="Append unique item(s) to a subagents.<role>.{instructions,files} list.",
+    )
+    set_mode.add_argument(
+        "--remove",
+        action="store_true",
+        help="Remove matching item(s) from a subagents.<role>.{instructions,files} list.",
+    )
     p_set.add_argument(
         "--dry-run",
         action="store_true",
@@ -1833,9 +2587,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_set.add_argument(
         "key",
-        help=f"Dotted key ({', '.join(f'docs.{k}' for k in DOCS_FIELD_ORDER)}).",
+        help=f"Dotted key ({_valid_key_examples(allow_sections=False)}).",
     )
-    p_set.add_argument("value", help="Value to assign.")
+    p_set.add_argument("values", nargs="+", metavar="VALUE", help="Value(s) to assign, append, or remove.")
 
     # unset
     p_unset = subparsers.add_parser(
@@ -1862,7 +2616,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_unset.add_argument(
         "key",
-        help=f"Dotted key or section (docs, {', '.join(f'docs.{k}' for k in DOCS_FIELD_ORDER)}).",
+        help=f"Dotted key or section ({_valid_key_examples(allow_sections=True)}).",
     )
 
     # reset
