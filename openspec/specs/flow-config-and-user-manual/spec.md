@@ -33,15 +33,15 @@ Defines the layered `flow-config.yaml` schema and zero-dependency Python 3 `skil
 - **THEN** `--append` writes the sparse project entry without altering `docs:` or global layers, and `--remove` prunes empty parent containers cleanly
 
 ### Requirement: Greenfield and Brownfield User's Manual Template Discovery
-`flow_config.py detect-docs` SHALL inspect a repository for existing user-facing documentation (`docs/` excluding `docs/benchmarks/`, `documentation/`, `manual/`, `wiki/`, `mkdocs.yml`, `docusaurus.config.*`, `.vitepress`, `book.toml`, `README.md`) to propose an inferred brownfield layout or default to a greenfield `docs/manual/` + `INDEX.md` + 6-section topic starter template (`Overview`, `Usage`, `Configuration`, `Examples`, `Troubleshooting`, `See Also`) confirmed in one native picker turn.
+`flow_config.py detect-docs` SHALL inspect a repository for existing user-facing documentation (`docs/` excluding `docs/benchmarks/`, `documentation/`, `manual/`, `wiki/`, `mkdocs.yml`, `docusaurus.config.*`, `.vitepress`, `book.toml`, `README.md`) to propose an inferred brownfield layout or default greenfield layout, embedding an explicit end-user-experience-only guidance block forbidding internal implementation details by default in both greenfield and brownfield starter templates.
 
 #### Scenario: Brownfield repository proposes inferred docs layout while ignoring benchmarks
 - **WHEN** `flow_config.py detect-docs --json` runs in a repository containing `docs/benchmarks/token-baseline.json` and `docs/guide/getting-started.md`
-- **THEN** it classifies the repository as `brownfield`, ignores `docs/benchmarks/`, infers `manual_dir: docs/guide`, and renders a proposed template preview without writing files until confirmed
+- **THEN** it classifies the repository as `brownfield`, ignores `docs/benchmarks/`, infers `manual_dir: docs/guide`, and renders a proposed template preview containing the end-user-only guidance block without writing files until confirmed
 
 #### Scenario: Greenfield repository proposes default docs/manual starter template
 - **WHEN** `flow_config.py detect-docs --json` runs in a repository with no existing manual directories (only `README.md` or empty `docs/benchmarks/`)
-- **THEN** it classifies the repository as `greenfield`, recommends `manual_dir: docs/manual` + `index_file: INDEX.md` + `template_path: openspec/docs-template.md`, and provides the 6-section starter template
+- **THEN** it classifies the repository as `greenfield`, recommends `manual_dir: docs/manual` + `index_file: INDEX.md` + `template_path: openspec/docs-template.md`, and provides the 6-section starter template with explicit end-user-only guidance prohibiting internal implementation details
 
 ### Requirement: Canonical Subagent Role Instructions Schema and Additive Layering
 `flow-config.yaml` (`version: 1`) SHALL support an optional top-level `subagents:` mapping keyed strictly by canonical roles (`all`, `implementer`, `doc_writer`, `verifier`), where each role accepts optional `instructions` (list of non-empty strings) and `files` (list of path strings). Resolving any dispatchable role (`implementer`, `doc_writer`, `verifier`) SHALL compose entries additively in deterministic order: global `all`, project `all`, global `<role>`, then project `<role>`.
@@ -64,3 +64,10 @@ Project `subagents.<role>.files` entries SHALL be strictly repo-relative paths w
 #### Scenario: Path traversal or missing referenced file fails strict validation and resolution
 - **WHEN** project `openspec/flow-config.yaml` references `../outside.md` or a non-existent `openspec/instructions/missing.md`
 - **THEN** `flow_config.py validate --all --strict` and `flow_config.py resolve --json` exit non-zero reporting the invalid or missing file path without mutating disk
+
+### Requirement: Wave 1 Atomic Phase Decomposition for Flow Config and Template
+Wave 1 (`epic-5-subagent-instructions-wave-1-flow-config-and-template`) SHALL decompose into two sequential, independently testable Tier 3 phases carrying the `epic-5-subagent-instructions-wave-1` prefix verbatim: `epic-5-subagent-instructions-wave-1-phase-1-subagents-schema-and-cli` and `epic-5-subagent-instructions-wave-1-phase-2-template-guidance-and-specs`.
+
+#### Scenario: Wave 1 scaffolds two proposal-only phase handoffs
+- **WHEN** Wave 1 Tier 2 planning completes
+- **THEN** `epic-5-subagent-instructions-wave-1-phase-1-subagents-schema-and-cli` and `epic-5-subagent-instructions-wave-1-phase-2-template-guidance-and-specs` exist as proposal-only handoffs (`isPlanningComplete: false`) with Phase 2 depending on Phase 1
