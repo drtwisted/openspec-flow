@@ -6,7 +6,7 @@
 
 ## 2. Phase Planning and Execution Tracking
 
-- [ ] 2.1 Plan, implement, and independently verify `epic-5-subagent-instructions-wave-1-phase-1-subagents-schema-and-cli` via `apply-flow`: extend `skills/apply-flow/scripts/flow_config.py` with `subagents.<role>.{instructions,files}` schema, layer-aware path safety & strict existence validation, additive composition, and `show`/`resolve`/`set`/`unset`/`validate` CLI support, covered by `python3 -m unittest discover -s skills/apply-flow/scripts -p 'test_flow_config.py' -v`
+- [x] 2.1 Plan, implement, and independently verify `epic-5-subagent-instructions-wave-1-phase-1-subagents-schema-and-cli` via `apply-flow`: extend `skills/apply-flow/scripts/flow_config.py` with `subagents.<role>.{instructions,files}` schema, layer-aware path safety & strict existence validation, additive composition, and `show`/`resolve`/`set`/`unset`/`validate` CLI support, covered by `python3 -m unittest discover -s skills/apply-flow/scripts -p 'test_flow_config.py' -v`
 - [ ] 2.2 Plan, implement, and independently verify `epic-5-subagent-instructions-wave-1-phase-2-template-guidance-and-specs` via `apply-flow`: update `render_manual_template()` and `GREENFIELD_SECTION_HINTS` in `skills/apply-flow/scripts/flow_config.py` for end-user-experience-only manual defaults (greenfield & brownfield), add template tests, and verify with `python3 -m unittest discover -s skills/apply-flow/scripts -p 'test_*.py' -v`
 
 ## Workflow follow-up
