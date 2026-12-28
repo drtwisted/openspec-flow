@@ -38,13 +38,22 @@ These flags work before or after any subcommand:
 | `unset --global\|--project <key> [--dry-run]` | Remove a key or entire section (`docs`, `docs.<field>`, `subagents`, `subagents.<role>`, `subagents.<role>.instructions`, or `subagents.<role>.files`). Empty parent sections are pruned; if nothing except `version` remains, the file is deleted cleanly. |
 | `reset --global\|--project [--delete] [--dry-run]` | For `--project`, deletes `openspec/flow-config.yaml` so the repository inherits global/default settings. For `--global`, rewrites defaults unless `--delete` is passed. |
 | `validate [--path <file> \| --all] [--strict]` | Validate YAML syntax, schema keys, and path safety. Defaults to `--all` (all active layers and merged config). Add `--strict` to also verify every referenced `subagents.<role>.files` path exists as a regular file. |
-| `detect-docs [--write-template <path>]` | Detect whether the repository has existing user documentation (`brownfield`) or not (`greenfield`), ignoring `docs/benchmarks/`. Optionally write the starter topic template to a safe repo-relative path. |
+| `detect-docs [--write-template <path>]` | Detect whether the repository has existing user documentation (`brownfield`) or not (`greenfield`), ignoring `docs/benchmarks/`. Preview or write a starter topic template containing explicit end-user-experience-only guidance and user-focused section hints. |
 
 ### Inspecting and Mutating Settings
 
 - Every write command (`init`, `set`, `unset`, `reset`) validates the resulting file and merged configuration before modifying disk. Invalid input exits non-zero and leaves existing files untouched.
 - Use `--dry-run` on `init`, `set`, `unset`, or `reset` to preview the exact YAML output or deletion without making changes.
 - Removing the last item in a sparse file with `set --remove` behaves like `unset`: empty lists, roles, and `subagents:` are pruned, and if only `version` remains, the file is removed.
+
+### Starter Topic Templates (`detect-docs`)
+
+When you run `detect-docs` (previewing with `--json` or saving with `--write-template <path>`), both `greenfield` and `brownfield` starter templates include:
+
+- **End-user-only audience guidance** placed directly below the `# <Topic Title>` header, stating that manual pages must cover the end-user experience only and must **not** include internal implementation details (internal modules, class/function names, private helpers, code architecture, or internal file paths) unless explicitly overridden.
+- **End-user-focused section hints** for each template heading (`Overview`, `Usage`, `Configuration`, `Examples`, `Troubleshooting`, `See Also`, and inferred brownfield headings), guiding documentation toward observable workflows, commands, configuration, examples, and recovery steps without internal implementation details.
+
+This starter template gives repositories a clear default baseline; automatic enforcement of template guidance during `apply-flow` runs is not wired yet.
 
 ## Configuration
 
@@ -202,6 +211,12 @@ python3 skills/apply-flow/scripts/flow_config.py validate --all --strict
 
 # Validate a specific file explicitly
 python3 skills/apply-flow/scripts/flow_config.py validate --path openspec/flow-config.yaml --strict
+
+# Preview the detected docs layout and starter topic template without writing files
+python3 skills/apply-flow/scripts/flow_config.py detect-docs --json
+
+# Write the starter topic template to a repo-relative path
+python3 skills/apply-flow/scripts/flow_config.py detect-docs --write-template openspec/docs-template.md
 ```
 
 Example JSON output from `resolve --role verifier --json` (selected fields; abbreviated paths):
