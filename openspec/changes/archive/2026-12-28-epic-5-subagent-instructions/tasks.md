@@ -7,7 +7,7 @@
 ## 2. Wave Investigations and Phase Decomposition
 
 - [x] 2.1 Investigate and plan Wave 1 (`epic-5-subagent-instructions-wave-1-flow-config-and-template`) via `plan-waves` Tier 2: resolve Wave 1 Open Questions, author Wave 1 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-5-subagent-instructions-wave-1-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-5-subagent-instructions-wave-1-flow-config-and-template --strict`
-- [ ] 2.2 Investigate and plan Wave 2 (`epic-5-subagent-instructions-wave-2-apply-flow-and-manual-guardrails`) via `plan-waves` Tier 2 after Wave 1 settles `flow_config.py`: resolve Wave 2 Open Questions, author Wave 2 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-5-subagent-instructions-wave-2-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-5-subagent-instructions-wave-2-apply-flow-and-manual-guardrails --strict`
+- [x] 2.2 Investigate and plan Wave 2 (`epic-5-subagent-instructions-wave-2-apply-flow-and-manual-guardrails`) via `plan-waves` Tier 2 after Wave 1 settles `flow_config.py`: resolve Wave 2 Open Questions, author Wave 2 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-5-subagent-instructions-wave-2-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-5-subagent-instructions-wave-2-apply-flow-and-manual-guardrails --strict`
 
 ## Workflow follow-up
 
