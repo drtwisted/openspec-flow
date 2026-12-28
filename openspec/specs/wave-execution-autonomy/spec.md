@@ -251,3 +251,10 @@ The `apply-flow` workflow SHALL resolve `flow-config.yaml` once up front before 
 #### Scenario: Unconfigured subagents incur zero prompt bloat while broken configs hard-stop early
 - **WHEN** `flow_config.py resolve --json` returns empty `instructions` and `files` for a role vs. exits non-zero due to invalid YAML or a missing referenced instruction file
 - **THEN** empty roles inject zero boilerplate and zero extra user prompts, whereas invalid YAML or missing files trigger an immediate HARD STOP before Step 1 writes code
+
+### Requirement: Wave 2 Atomic Phase Decomposition for Apply-Flow and Manual Guardrails
+Wave 2 (`epic-5-subagent-instructions-wave-2-apply-flow-and-manual-guardrails`) SHALL decompose into two sequential, independently testable Tier 3 phases carrying the `epic-5-subagent-instructions-wave-2` prefix verbatim: `epic-5-subagent-instructions-wave-2-phase-1-apply-flow-integration` and `epic-5-subagent-instructions-wave-2-phase-2-benchmarks-and-plugin-sync`.
+
+#### Scenario: Wave 2 scaffolds two proposal-only phase handoffs
+- **WHEN** Wave 2 Tier 2 planning completes
+- **THEN** `epic-5-subagent-instructions-wave-2-phase-1-apply-flow-integration` and `epic-5-subagent-instructions-wave-2-phase-2-benchmarks-and-plugin-sync` exist as proposal-only handoffs (`isPlanningComplete: false`) with Phase 2 depending on Phase 1
