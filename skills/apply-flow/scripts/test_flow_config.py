@@ -433,6 +433,41 @@ class FlowConfigUnitTestCase(unittest.TestCase):
             with self.assertRaises(flow_config.FlowConfigError):
                 flow_config.resolve_all_role_instructions(effective, check_exists=True)
 
+    def test_render_manual_template_end_user_guidance_and_hints(self) -> None:
+        expected_audience_comment = (
+            "<!-- Audience: End-user experience only. Document user-facing workflows, commands, "
+            "configuration, examples, and troubleshooting. Do NOT include internal implementation "
+            "details (internal modules, class/function names, private helpers, code architecture, "
+            "or internal file paths) unless explicitly overridden. -->"
+        )
+
+        # Greenfield template embeds header guidance and all end-user-focused section hints
+        greenfield = flow_config.render_manual_template(
+            flow_config.GREENFIELD_HEADINGS, mode="greenfield"
+        )
+        gf_lines = greenfield.splitlines()
+        self.assertEqual(gf_lines[0], "# <Topic Title>")
+        self.assertEqual(gf_lines[2], "<!-- User's Manual topic template (greenfield) -->")
+        self.assertEqual(gf_lines[3], expected_audience_comment)
+        for heading in flow_config.GREENFIELD_HEADINGS:
+            self.assertIn(f"## {heading}", greenfield)
+            self.assertIn(f"<!-- {flow_config.GREENFIELD_SECTION_HINTS[heading]} -->", greenfield)
+
+        # Brownfield template embeds header guidance and end-user-focused fallback hints
+        brownfield = flow_config.render_manual_template(
+            ("Prerequisites", "Quickstart", "FAQ"), mode="brownfield"
+        )
+        bf_lines = brownfield.splitlines()
+        self.assertEqual(bf_lines[0], "# <Topic Title>")
+        self.assertEqual(bf_lines[2], "<!-- User's Manual topic template (brownfield) -->")
+        self.assertEqual(bf_lines[3], expected_audience_comment)
+        for heading in ("Prerequisites", "Quickstart", "FAQ"):
+            self.assertIn(f"## {heading}", brownfield)
+            self.assertIn(
+                f"<!-- Document user-facing {heading.lower()} details for this topic (no internal implementation details). -->",
+                brownfield,
+            )
+
 
 class FlowConfigCliTestCase(unittest.TestCase):
     def setUp(self) -> None:
@@ -701,8 +736,20 @@ class FlowConfigCliTestCase(unittest.TestCase):
             data["headings"],
             ["Overview", "Usage", "Configuration", "Examples", "Troubleshooting", "See Also"],
         )
+        expected_audience_comment = (
+            "<!-- Audience: End-user experience only. Document user-facing workflows, commands, "
+            "configuration, examples, and troubleshooting. Do NOT include internal implementation "
+            "details (internal modules, class/function names, private helpers, code architecture, "
+            "or internal file paths) unless explicitly overridden. -->"
+        )
+        self.assertIn("<!-- User's Manual topic template (greenfield) -->", data["template_preview"])
+        self.assertIn(expected_audience_comment, data["template_preview"])
         for heading in data["headings"]:
             self.assertIn(f"## {heading}", data["template_preview"])
+            self.assertIn(
+                f"<!-- {flow_config.GREENFIELD_SECTION_HINTS[heading]} -->",
+                data["template_preview"],
+            )
         self.assertFalse(data["template_written"])
         self.assertFalse((self.openspec_dir / "docs-template.md").exists())
 
@@ -714,7 +761,14 @@ class FlowConfigCliTestCase(unittest.TestCase):
         self.assertTrue(write_data["template_written"])
         written_file = self.openspec_dir / "docs-template.md"
         self.assertTrue(written_file.is_file())
-        self.assertEqual(written_file.read_text(encoding="utf-8"), write_data["template_preview"])
+        written_text = written_file.read_text(encoding="utf-8")
+        self.assertEqual(written_text, write_data["template_preview"])
+        self.assertIn(expected_audience_comment, written_text)
+        for heading in data["headings"]:
+            self.assertIn(
+                f"<!-- {flow_config.GREENFIELD_SECTION_HINTS[heading]} -->",
+                written_text,
+            )
 
         # Traversal in --write-template fails before writing
         self.run_cli("detect-docs", "--write-template", "../escape.md", expect_ok=False)
@@ -739,9 +793,40 @@ class FlowConfigCliTestCase(unittest.TestCase):
         self.assertEqual(data["recommended"]["manual_dir"], "docs/guide")
         self.assertEqual(data["recommended"]["index_file"], "README.md")
         self.assertEqual(data["headings"], ["Prerequisites", "Quickstart", "FAQ"])
+        expected_audience_comment = (
+            "<!-- Audience: End-user experience only. Document user-facing workflows, commands, "
+            "configuration, examples, and troubleshooting. Do NOT include internal implementation "
+            "details (internal modules, class/function names, private helpers, code architecture, "
+            "or internal file paths) unless explicitly overridden. -->"
+        )
+        self.assertIn("<!-- User's Manual topic template (brownfield) -->", data["template_preview"])
+        self.assertIn(expected_audience_comment, data["template_preview"])
+        for heading in ("Prerequisites", "Quickstart", "FAQ"):
+            self.assertIn(f"## {heading}", data["template_preview"])
+            self.assertIn(
+                f"<!-- Document user-facing {heading.lower()} details for this topic (no internal implementation details). -->",
+                data["template_preview"],
+            )
         self.assertIn("docs/guide/getting-started.md", data["discovered_files"])
         self.assertFalse(any("benchmarks" in f for f in data["discovered_files"]))
         self.assertFalse(data["template_written"])
+
+        # Explicit --write-template writes brownfield starter template with end-user guidance
+        write_proc = self.run_cli(
+            "detect-docs", "--write-template", "openspec/docs-template.md", "--json"
+        )
+        write_data = json.loads(write_proc.stdout)
+        self.assertTrue(write_data["template_written"])
+        written_file = self.openspec_dir / "docs-template.md"
+        self.assertTrue(written_file.is_file())
+        written_text = written_file.read_text(encoding="utf-8")
+        self.assertEqual(written_text, write_data["template_preview"])
+        self.assertIn(expected_audience_comment, written_text)
+        for heading in ("Prerequisites", "Quickstart", "FAQ"):
+            self.assertIn(
+                f"<!-- Document user-facing {heading.lower()} details for this topic (no internal implementation details). -->",
+                written_text,
+            )
 
     def test_detect_docs_brownfield_static_site_marker(self) -> None:
         (self.root / "mkdocs.yml").write_text("site_name: Demo\n", encoding="utf-8")
