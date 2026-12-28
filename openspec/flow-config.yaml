@@ -1,0 +1,10 @@
+# openspec-flow sparse project flow-config overrides (schema v1)
+# Precedence: built-in defaults < global (~/.config/openspec-flow/flow-config.yaml) < project (openspec/flow-config.yaml) < session override
+# Only explicitly overridden keys are stored here; omitted fields inherit from lower layers.
+
+version: 1
+
+docs:
+  manual_dir: docs/manual
+  template_path: openspec/docs-template.md
+  index_file: INDEX.md
