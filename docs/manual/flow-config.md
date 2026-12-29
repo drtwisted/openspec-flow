@@ -19,7 +19,14 @@ During `apply-flow` runs, `flow-config.yaml` is resolved once up front before St
 
 ### Interactive Setup (`configure-flow`)
 
-For guided setup without memorizing CLI flags or editing YAML by hand, invoke the **`configure-flow`** skill (for example, `$configure-flow` in Codex, or ask your assistant to run `configure-flow`). You can either start from the status dashboard and 4-action menu, or give a direct request (such as *"set docs.capture to off"* or *"create openspec/instructions/doc-writer.md"*):
+For guided setup without memorizing CLI flags or editing YAML by hand, invoke the **`configure-flow`** skill in your harness:
+
+- **Claude Code:** `/openspec-flow:configure-flow` when loaded as a plugin (e.g., `claude --plugin-dir ./openspec-flow`), or `/configure-flow` when installed directly in `~/.claude/skills/` or `.claude/skills/`.
+- **OpenCode (V1 / V2):** Add `openspec-flow` to your `opencode.json` (`"plugin"` for V1 or `"plugins"` for V2), then ask OpenCode to run the `configure-flow` skill.
+- **Codex:** `$configure-flow` (explicit skill mention), or ask Codex to use `configure-flow`.
+- **Antigravity (`agy`):** `/configure-flow` (namespaced as `/openspec-flow:configure-flow` if needed to avoid collisions), or ask Antigravity to run `configure-flow` after installing with `agy plugin install`.
+
+You can either start from the status dashboard and 4-action menu, or give a direct request (such as *"set docs.capture to off"* or *"create openspec/instructions/doc-writer.md"*):
 
 - **Edit subagent role instructions & playbook files:** Add, update, or remove inline instructions and referenced Markdown playbooks for `all`, `implementer`, `doc_writer`, and `verifier`. When no path is supplied, `configure-flow` suggests `openspec/instructions/<role>.md` (project) or `~/.config/openspec-flow/instructions/<role>.md` (global), enforces path-safety rules, and writes new playbook files before adding their reference to `flow-config.yaml`.
 - **Configure User's Manual `docs.*` settings & starter template:** Edit `docs.*` keys and preview `brownfield`/`greenfield` layouts with `detect-docs` before writing a starter template.
@@ -143,7 +150,23 @@ Only three top-level keys are allowed: `version`, `docs`, and `subagents`.
 
 ### Interactive Prompts (`configure-flow`)
 
-Use any of these prompts directly in your assistant (or start with `$configure-flow` in Codex):
+Harness-specific invocation examples:
+
+```text
+# Claude Code (plugin install; omit "openspec-flow:" if copied to .claude/skills/)
+/openspec-flow:configure-flow inspect my flow configuration.
+
+# OpenCode (V1 / V2 — with openspec-flow configured in opencode.json)
+Load the configure-flow skill and set docs.capture to off for this project.
+
+# Codex (explicit skill mention)
+$configure-flow create openspec/instructions/verifier.md and append it to subagents.verifier.files.
+
+# Antigravity (agy — use /openspec-flow:configure-flow if disambiguating plugins)
+/configure-flow resolve verifier.
+```
+
+You can also use any of these plain-language prompts in any supported harness:
 
 ```text
 # Open the status dashboard and 4-action configuration menu
@@ -309,7 +332,7 @@ Example JSON output from `resolve --role verifier --json` (selected fields; abbr
 - **Home-relative `~/` path rejected in project config:** `~/` paths are only allowed in the global `~/.config/openspec-flow/flow-config.yaml`. Use a repo-relative path in `openspec/flow-config.yaml`.
 - **Path traversal, backslash, or absolute path rejected:** Remove leading `/`, `..`, `.`, trailing slashes, backslashes, or Windows drive prefixes, and ensure symlinks stay inside the repository root (project) or global config / home directory (global).
 - **Missing referenced instruction file on `validate --strict`, `resolve`, or `apply-flow` startup:** Confirm the file exists as a regular file at the resolved path shown in the error message. Use `show --layers` to inspect configured entries without failing on missing files.
-- **`apply-flow` stops before Step 1 due to invalid YAML or config errors:** Run `flow_config.py validate --all --strict` to pinpoint syntax, schema, or path issues, fix the file (or remove stale entries with `set --remove` / `unset`), and retry.
+- **`apply-flow` stops before Step 1 due to invalid YAML or config errors:** Run `python3 skills/apply-flow/scripts/flow_config.py validate --all --strict` to pinpoint syntax, schema, or path issues, fix the file (or remove stale entries with `set --remove` / `unset`), and retry.
 - **Step 3 verification fails due to internal-detail leakage in manual pages:** Remove internal source/module file paths, private function/class/helper names, internal data structures, and internal code architecture from updated pages under `manual_dir`, keeping content focused on end-user workflows, commands, configuration, examples, and troubleshooting—or add an explicit override in your project `template_path` or `subagents.doc_writer` instructions if your manual intentionally covers internals.
 - **Step 5 stops for Commit Plan approval after editing config, templates, or instruction files:** Creating or editing `openspec/flow-config.yaml`, `template_path`, or any project file referenced in `subagents.*.files` always requires explicit approval before committing. Review the Commit Plan and approve to commit locally.
 - **`--append` / `--remove` rejected on `docs.*`:** Those flags apply only to `subagents.<role>.instructions` and `subagents.<role>.files`. Omit them when setting `docs.*` keys, and pass exactly one value.
