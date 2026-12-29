@@ -7,7 +7,7 @@
 - **`docs:`** — User's Manual synchronization settings (capture mode, manual location, template path, index file, internal-only filtering, and writer model band).
 - **`subagents:`** — Optional per-role extra instructions (inline text) and referenced instruction files for `all`, `implementer`, `doc_writer`, and `verifier`.
 
-You manage and inspect these files with the bundled Python 3 CLI:
+You can manage and inspect these files interactively with the **`configure-flow`** skill, or directly with the bundled Python 3 CLI:
 
 ```bash
 python3 skills/apply-flow/scripts/flow_config.py <command> [options]
@@ -16,6 +16,19 @@ python3 skills/apply-flow/scripts/flow_config.py <command> [options]
 During `apply-flow` runs, `flow-config.yaml` is resolved once up front before Step 1 so Steps 1–3 share the effective `docs:` settings, end-user-only manual guardrails, and additive `subagents:` role instructions automatically.
 
 ## Usage
+
+### Interactive Setup (`configure-flow`)
+
+For guided setup without memorizing CLI flags or editing YAML by hand, invoke the **`configure-flow`** skill (for example, `$configure-flow` in Codex, or ask your assistant to run `configure-flow`). You can either start from the status dashboard and 4-action menu, or give a direct request (such as *"set docs.capture to off"* or *"create openspec/instructions/doc-writer.md"*):
+
+- **Edit subagent role instructions & playbook files:** Add, update, or remove inline instructions and referenced Markdown playbooks for `all`, `implementer`, `doc_writer`, and `verifier`. When no path is supplied, `configure-flow` suggests `openspec/instructions/<role>.md` (project) or `~/.config/openspec-flow/instructions/<role>.md` (global), enforces path-safety rules, and writes new playbook files before adding their reference to `flow-config.yaml`.
+- **Configure User's Manual `docs.*` settings & starter template:** Edit `docs.*` keys and preview `brownfield`/`greenfield` layouts with `detect-docs` before writing a starter template.
+- **Manage sparse project overrides & reset:** Initialize configs, unset individual keys/sections, or reset project or global layers cleanly.
+- **Inspect resolved effective config per role:** Run read-only `resolve --role <implementer|doc_writer|verifier>` checks to see merged instructions and file paths.
+
+`configure-flow` uses your assistant's native interactive picker (with a plain-text fallback when no picker is available), requires `python3` and the bundled `flow_config.py` CLI, and previews every write before asking for confirmation (**Apply this change** / **Cancel without writing**). After applying, it runs `validate --all --strict` and leaves `openspec/flow-config.yaml`, `template_path`, and project `subagents.*.files` uncommitted by default.
+
+Custom `subagents:` instructions and playbooks augment task guidance only and never weaken mandatory workflow, verification, decision-tracking, or commit gates. When a repository intentionally wants internal implementation details in its User's Manual, `configure-flow` notes that `subagents.doc_writer` instructions/files or `template_path` are the explicit override mechanism for the default end-user-only boundary.
 
 ### Common Flags
 
@@ -127,6 +140,30 @@ Only three top-level keys are allowed: `version`, `docs`, and `subagents`.
 - YAML anchors (`&`), aliases (`*`), tags (`!`), merge keys (`<<`), inline mappings (`{...}`), and document markers (`---`, `...`) are not supported.
 
 ## Examples
+
+### Interactive Prompts (`configure-flow`)
+
+Use any of these prompts directly in your assistant (or start with `$configure-flow` in Codex):
+
+```text
+# Open the status dashboard and 4-action configuration menu
+Use configure-flow to inspect my flow configuration.
+
+# Update a project docs setting (shows a --dry-run preview first)
+Use configure-flow to set docs.capture to off for this project.
+
+# Create a Markdown playbook and attach it to a role
+Use configure-flow to create openspec/instructions/verifier.md and append it to subagents.verifier.files.
+
+# Preview and write a detect-docs starter template
+Use configure-flow to preview and write the detect-docs starter template.
+
+# Inspect merged instructions and files for a dispatchable role (read-only)
+Use configure-flow to resolve verifier.
+
+# Remove all sparse project overrides (with preview)
+Use configure-flow to reset project overrides.
+```
 
 ### Sample Global and Project Files
 
@@ -279,6 +316,9 @@ Example JSON output from `resolve --role verifier --json` (selected fields; abbr
 - **Standalone `validate --path` resolves paths against the wrong base:** Files matching the active project `openspec/flow-config.yaml` or located inside a directory named `openspec` are validated as project scope; all other paths are validated as global scope. Pass `--openspec-dir` if your project config lives elsewhere.
 - **YAML syntax errors (`Tab characters`, `Invalid indentation`, `Duplicate key`):** Replace tabs with 2-space indentation, remove duplicate keys, and avoid unsupported YAML features (anchors, aliases, tags, merge keys, inline mappings, document markers).
 - **Project config deleted after `set --remove` or `unset`:** This is expected when no `docs:` or `subagents:` overrides remain; the repository cleanly falls back to global and built-in defaults.
+- **`configure-flow` stops because `python3` or `flow_config.py` cannot run:** Fix your Python 3 environment or plugin installation and choose **Retry after I fix the environment** (or **Stop workflow here**). `configure-flow` never hand-edits YAML to bypass CLI validation.
+- **`configure-flow` stops on invalid YAML or missing referenced instruction files:** Review the reported `file:line` diagnostic (or missing `subagents.<role>.files` list) and choose a recovery action—**Reset global flow-config to defaults**, **Delete broken project override**, **Create missing playbook file(s) with preview**, **Remove stale file reference(s) via set --remove**, or stop to fix manually.
+- **`configure-flow` displays plain-text choices instead of a picker menu:** In headless sessions or harnesses without an interactive picker tool, reply directly with your chosen option.
 
 ## See Also
 

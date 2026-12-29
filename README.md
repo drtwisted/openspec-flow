@@ -11,6 +11,7 @@ Autonomous OpenSpec product roadmap, epic/wave planning, and decision-tracked ch
 - **`plan-waves`** ([skills/plan-waves/SKILL.md](skills/plan-waves/SKILL.md)): 3-tier just-in-time OpenSpec cascade for organizing epics into waves and waves into atomic phase handoffs behind an Explore-First Gate (with optional silent-no-op `roadmap.py` link/complete hooks).
 - **`apply-flow`** ([skills/apply-flow/SKILL.md](skills/apply-flow/SKILL.md)): Autonomous standalone OpenSpec change and wave phase execution (Steps 0–5) with objective auto-proceed/hard-stop gates, policy-driven subagent model routing (`python3 skills/apply-flow/scripts/model_policy.py`, layered `~/.config/openspec-flow/model-policy.yaml` + optional `openspec/model-policy.yaml`), up-front flow config (`python3 skills/apply-flow/scripts/flow_config.py`, layered `~/.config/openspec-flow/flow-config.yaml` + optional sparse `openspec/flow-config.yaml`) supporting additive `subagents:` per-role instructions (`all`, `implementer`, `doc_writer`, `verifier`, path-referenced files, and gate precedence) and Step 2 User's Manual capture (brownfield/greenfield template detection, `internal-only` auto-skip, policy-routed `writer_band` subagent, and default end-user-only manual guardrails), combined independent verification (`Manual:` accuracy and internal-detail leakage audit), spec/decision syncing, and bundled zero-dependency Python 3 decision CLI (`python3 skills/apply-flow/scripts/decisions.py`).
 - **`configure-models`** ([skills/configure-models/SKILL.md](skills/configure-models/SKILL.md)): Interactive wizard for setting up, inspecting, simulating, fine-tuning, and resetting global (`~/.config/openspec-flow/model-policy.yaml`) and sparse per-project (`openspec/model-policy.yaml`) model-routing policies with `--dry-run` previews, named presets (`economy`, `balanced`, `quality`), strict `verifier` floor guardrails, and multi-harness live-enum vs. abstract-tier guidance.
+- **`configure-flow`** ([skills/configure-flow/SKILL.md](skills/configure-flow/SKILL.md)): Interactive wizard for inspecting, configuring, validating, and resetting global (`~/.config/openspec-flow/flow-config.yaml`) and sparse per-project (`openspec/flow-config.yaml`) `docs:` settings, `detect-docs` starter templates, and additive `subagents:` role instructions and Markdown playbook files (`all`, `implementer`, `doc_writer`, `verifier`) with mandatory `--dry-run` / content previews, path-safety checks, gate-precedence guidance, and uncommitted-by-default git discipline.
 
 ## Prerequisites
 
@@ -43,7 +44,7 @@ git clone https://github.com/drtwisted/openspec-flow.git
 claude --plugin-dir ./openspec-flow
 ```
 
-Alternatively, register this repository (`.claude-plugin/plugin.json` + `skills/`) via a Claude Code marketplace (`claude plugin marketplace` / `claude plugin install`), or copy `skills/plan-roadmap`, `skills/plan-waves`, `skills/apply-flow`, and `skills/configure-models` into `~/.claude/skills/` (or `.claude/skills/` in a workspace).
+Alternatively, register this repository (`.claude-plugin/plugin.json` + `skills/`) via a Claude Code marketplace (`claude plugin marketplace` / `claude plugin install`), or copy `skills/plan-roadmap`, `skills/plan-waves`, `skills/apply-flow`, `skills/configure-models`, and `skills/configure-flow` into `~/.claude/skills/` (or `.claude/skills/` in a workspace).
 
 ### OpenCode (V1 / V2)
 
@@ -67,11 +68,11 @@ cd openspec-flow
 python3 scripts/package_codex.py --root . --format zip
 ```
 
-Install the generated archive from `dist/`, or copy `skills/plan-roadmap`, `skills/plan-waves`, `skills/apply-flow`, and `skills/configure-models` into `~/.codex/skills/` (or `.codex/skills/`).
+Install the generated archive from `dist/`, or copy `skills/plan-roadmap`, `skills/plan-waves`, `skills/apply-flow`, `skills/configure-models`, and `skills/configure-flow` into `~/.codex/skills/` (or `.codex/skills/`).
 
 ### Manual / Other Harnesses
 
-For other Agent Skills-compatible tools, copy or symlink `skills/plan-roadmap`, `skills/plan-waves`, `skills/apply-flow`, and `skills/configure-models` into your harness's skills directory (for example, `.agents/skills/`). Keep all four folders side-by-side so `plan-roadmap` and `plan-waves` can invoke `apply-flow`'s bundled `scripts/decisions.py`, `plan-waves` can invoke `plan-roadmap`'s bundled `scripts/roadmap.py`, and `apply-flow` and `configure-models` can invoke `scripts/model_policy.py` (with `apply-flow` also bundling `scripts/flow_config.py`).
+For other Agent Skills-compatible tools, copy or symlink `skills/plan-roadmap`, `skills/plan-waves`, `skills/apply-flow`, `skills/configure-models`, and `skills/configure-flow` into your harness's skills directory (for example, `.agents/skills/`). Keep all five folders side-by-side so `plan-roadmap` and `plan-waves` can invoke `apply-flow`'s bundled `scripts/decisions.py`, `plan-waves` can invoke `plan-roadmap`'s bundled `scripts/roadmap.py`, and `apply-flow`, `configure-models`, and `configure-flow` can invoke `apply-flow`'s bundled `scripts/model_policy.py` and `scripts/flow_config.py`.
 
 ## Maintenance
 
