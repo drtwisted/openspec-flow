@@ -6,7 +6,7 @@
 
 ## 2. Wave Investigations and Phase Decomposition
 
-- [ ] 2.1 Investigate and plan Wave 1 (`epic-6-configure-flow-wave-1-configure-flow-skill`) via `plan-waves` Tier 2: resolve Wave 1 Open Questions, author Wave 1 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-6-configure-flow-wave-1-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-6-configure-flow-wave-1-configure-flow-skill --strict`
+- [x] 2.1 Investigate and plan Wave 1 (`epic-6-configure-flow-wave-1-configure-flow-skill`) via `plan-waves` Tier 2: resolve Wave 1 Open Questions, author Wave 1 `specs/`, `design.md`, and `tasks.md`, scaffold proposal-only phases (`epic-6-configure-flow-wave-1-phase-<P>-<phase-slug>`), and verify with `openspec validate epic-6-configure-flow-wave-1-configure-flow-skill --strict`
 
 ## Workflow follow-up
 
