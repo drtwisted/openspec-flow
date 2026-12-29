@@ -1,0 +1,4 @@
+interface:
+  display_name: "Configure Flow"
+  short_description: "Interactively configure User's Manual docs settings, starter templates, and additive subagent role instructions and playbooks."
+  default_prompt: "Use $configure-flow to inspect or tune global and project flow configuration."

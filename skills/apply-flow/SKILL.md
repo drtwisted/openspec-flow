@@ -51,6 +51,7 @@ Let `FLOW_CONFIG_CLI="python3 <skill-dir>/scripts/flow_config.py"` (layered YAML
 
 - **Up-front resolve (once before Step 1):** Run `$FLOW_CONFIG_CLI resolve [--override-capture <implicit|ask|off>] --json` once before Step 1 dispatch (pass `--override-capture` only on an explicit session override and record it via `$DECISIONS_CLI add ... --validate` with `--mode attended --actor human --stage implementation`). Reuse the returned `docs:` and `subagents.{implementer,doc_writer,verifier}` payload across Steps 1–3 (refresh/re-validate only if Step 2 first-run adoption writes `openspec/flow-config.yaml`).
 - **Role-instruction injection contract:** For every spawned `implementer` (Step 1 and Step 3 fix-retry), `doc_writer` (Step 2), and `verifier` (Step 3), omit the block completely when both `instructions` and `files` are empty. Otherwise pass inline `instructions` concisely and `files` strictly by concrete `resolved_path` (never pasting file contents), with explicit **gate precedence**: custom role instructions augment task guidance and MUST NOT weaken mandatory workflow, verification, decision-tracking, or commit gates.
+- For interactive setup and fine-tuning of `~/.config/openspec-flow/flow-config.yaml`, sparse `openspec/flow-config.yaml` overrides, `detect-docs` starter templates, or `subagents:` role instructions and Markdown playbooks, use the `configure-flow` skill.
 
 ## OpenSpec Sub-Skill & Availability Policy
 

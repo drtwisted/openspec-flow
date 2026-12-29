@@ -2,7 +2,7 @@
   "name": "openspec-flow",
   "displayName": "OpenSpec Flow",
   "version": "0.3.0",
-  "description": "Autonomous OpenSpec Tier 0 roadmap planning (plan-roadmap), epic/wave planning, decision-tracked change and phase execution, and configurable model routing skills.",
+  "description": "Autonomous OpenSpec Tier 0 roadmap planning (plan-roadmap), epic/wave planning, decision-tracked change and phase execution, configurable model routing, and interactive flow configuration skills.",
   "author": {
     "name": "OpenSpec Flow Maintainers"
   },
@@ -14,7 +14,8 @@
     "agent-skills",
     "wave-planning",
     "decision-tracking",
-    "model-routing"
+    "model-routing",
+    "flow-configuration"
   ],
   "targets": [
     "claude-code",
