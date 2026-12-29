@@ -96,7 +96,7 @@ class CliAndDeterminismTestCase(unittest.TestCase):
             "## Surface 3: Subagent Payloads",
             "## Surface 4: Interactive Gates",
             "## Effectiveness-First Invariants",
-            "PASS: All 33 mandatory structural anchors verified.",
+            "PASS: All 38 mandatory structural anchors verified.",
             "PASS/FAIL asymmetry ratio:",
         ):
             self.assertIn(expected, p_md.stdout)
@@ -114,6 +114,7 @@ class FourSurfacesTestCase(unittest.TestCase):
         self.assertIn("skills/plan-waves/SKILL.md", paths)
         self.assertIn("skills/configure-models/SKILL.md", paths)
         self.assertIn("skills/plan-roadmap/SKILL.md", paths)
+        self.assertIn("skills/configure-flow/SKILL.md", paths)
         self.assertGreater(s1["total_bytes"], 0)
         self.assertGreater(s1["total_est_tokens"], 0)
         self.assertGreaterEqual(s1["cross_skill_overlap_ratio"], 0.0)
@@ -427,6 +428,36 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             ("skills/plan-roadmap/SKILL.md", r"Never\s+run\s+(?:`?git\s+add`?\s+or\s+)?`?git\s+commit`?[^\n]*approv", "Run git commit directly", "plan-roadmap:commit_plan_approval_and_no_reprint"),
             ("skills/plan-roadmap/SKILL.md", r"\(Recommended\)\s*Approve,\s*commit,\s*and\s*start\s*plan-waves\s*for\s*<RE-ID>", "Approve commit only", "plan-roadmap:commit_plan_approval_and_no_reprint"),
             ("skills/plan-roadmap/SKILL.md", tb._NO_REPRINT_RE.pattern, "always echo", "plan-roadmap:commit_plan_approval_and_no_reprint"),
+            ("skills/configure-flow/SKILL.md", r"(?:flow_config\.py|\$FLOW_CONFIG_CLI)", "cfg_tool", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"\bshow\s+--layers\b", "dump", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"\bresolve\b", "inspect", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"\binit\b", "setup", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"`set\b|\bset\s+--", "put", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"\bunset\b", "drop", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"\breset\b", "clear", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"\bvalidate\b", "check", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"\bdetect-docs\b", "scan-docs", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"HARD STOP", "NOTE", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"(?:malformed\s+YAML|invalid\s+active\s+YAML)[^\n]*file:line", "broken file", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"Never\s+hand-edit\s+YAML\s+to\s+bypass\s+the\s+CLI", "Edit YAML directly", "configure-flow:flow_config_cli_and_hard_stop"),
+            ("skills/configure-flow/SKILL.md", r"--dry-run", "--run", "configure-flow:dry_run_preview_and_interactive_prompting"),
+            ("skills/configure-flow/SKILL.md", r"ask_question[^\n]*request_user_input", "free-text", "configure-flow:dry_run_preview_and_interactive_prompting"),
+            ("skills/configure-flow/SKILL.md", r"plain-text\s+fallback", "picker only", "configure-flow:dry_run_preview_and_interactive_prompting"),
+            ("skills/configure-flow/SKILL.md", tb._NO_REPRINT_RE.pattern, "always echo", "configure-flow:dry_run_preview_and_interactive_prompting"),
+            ("skills/configure-flow/SKILL.md", r"`?all`?\s*[,/]\s*`?implementer`?\s*[,/]\s*`?doc_writer`?\s*[,/]\s*(?:and\s+)?`?verifier`?", "roles", "configure-flow:subagent_roles_playbooks_and_gate_precedence"),
+            ("skills/configure-flow/SKILL.md", r"openspec/instructions/", "notes/", "configure-flow:subagent_roles_playbooks_and_gate_precedence"),
+            ("skills/configure-flow/SKILL.md", r"layer-aware\s+path-safety\s+boundaries", "path rules", "configure-flow:subagent_roles_playbooks_and_gate_precedence"),
+            ("skills/configure-flow/SKILL.md", r"reject[^\n]*\.\.[^\n]*symlinks\s+escaping", "check paths", "configure-flow:subagent_roles_playbooks_and_gate_precedence"),
+            ("skills/configure-flow/SKILL.md", r"gate\s+precedence[^\n]*MUST\s+NOT\s+weaken\s+mandatory[^\n]*gates", "guidance", "configure-flow:subagent_roles_playbooks_and_gate_precedence"),
+            ("skills/configure-flow/SKILL.md", r"end-user-only[^\n]*subagents\.doc_writer[^\n]*template_path", "manual note", "configure-flow:subagent_roles_playbooks_and_gate_precedence"),
+            ("skills/configure-flow/SKILL.md", r"~/\.config/openspec-flow/flow-config\.yaml", "~/.cfg.yaml", "configure-flow:sparse_project_overrides_and_reset"),
+            ("skills/configure-flow/SKILL.md", r"openspec/flow-config\.yaml", "cfg.yaml", "configure-flow:sparse_project_overrides_and_reset"),
+            ("skills/configure-flow/SKILL.md", r"\bunset\b[^\n]*--project", "drop --local", "configure-flow:sparse_project_overrides_and_reset"),
+            ("skills/configure-flow/SKILL.md", r"\breset\b[^\n]*--project", "clear --local", "configure-flow:sparse_project_overrides_and_reset"),
+            ("skills/configure-flow/SKILL.md", r"\bdocs\.\*", "doc_keys", "configure-flow:docs_templates_and_git_discipline"),
+            ("skills/configure-flow/SKILL.md", r"\bdetect-docs\b", "scan-docs", "configure-flow:docs_templates_and_git_discipline"),
+            ("skills/configure-flow/SKILL.md", r"uncommitted\s+by\s+default", "committed", "configure-flow:docs_templates_and_git_discipline"),
+            ("skills/configure-flow/SKILL.md", r"Never\s+run\s+`?git\s+add`?\s+or\s+`?git\s+commit`?", "Run git commit", "configure-flow:docs_templates_and_git_discipline"),
         ]
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -468,7 +499,7 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
         report = tb.run_benchmark(REPO_ROOT)
         inv = report["effectiveness_invariants"]
         self.assertTrue(inv["all_passed"], msg=inv["missing_anchors"])
-        self.assertEqual(inv["total_checks"], 33)
+        self.assertEqual(inv["total_checks"], 38)
         for skill_name in ("apply-flow", "plan-waves"):
             checks = {c["name"]: c for c in inv["skills"][skill_name]["checks"]}
             self.assertTrue(checks[f"{skill_name}:interactive_gate_prompting"]["passed"])
@@ -522,6 +553,23 @@ class EffectivenessInvariantsTestCase(unittest.TestCase):
             "commit_plan_approval_and_no_reprint",
         ):
             self.assertTrue(checks[f"plan-roadmap:{anchor_name}"]["passed"])
+
+    def test_configure_flow_anchors_pass(self) -> None:
+        report = tb.run_benchmark(REPO_ROOT)
+        inv = report["effectiveness_invariants"]
+        self.assertIn("configure-flow", inv["skills"])
+        skill_inv = inv["skills"]["configure-flow"]
+        self.assertTrue(skill_inv["passed"], msg=inv["missing_anchors"])
+        checks = {c["name"]: c for c in skill_inv["checks"]}
+        self.assertEqual(len(checks), 5)
+        for anchor_name in (
+            "flow_config_cli_and_hard_stop",
+            "dry_run_preview_and_interactive_prompting",
+            "subagent_roles_playbooks_and_gate_precedence",
+            "sparse_project_overrides_and_reset",
+            "docs_templates_and_git_discipline",
+        ):
+            self.assertTrue(checks[f"configure-flow:{anchor_name}"]["passed"])
 
 
 class TranscriptIngestionTestCase(unittest.TestCase):

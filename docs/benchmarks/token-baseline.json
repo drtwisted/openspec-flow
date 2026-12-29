@@ -3,7 +3,7 @@
     "all_passed": true,
     "failed_checks": 0,
     "missing_anchors": [],
-    "passed_checks": 33,
+    "passed_checks": 38,
     "skills": {
       "apply-flow": {
         "checks": [
@@ -75,6 +75,36 @@
           {
             "missing_patterns": [],
             "name": "apply-flow:subagent_role_instructions_and_manual_guardrails",
+            "passed": true
+          }
+        ],
+        "passed": true
+      },
+      "configure-flow": {
+        "checks": [
+          {
+            "missing_patterns": [],
+            "name": "configure-flow:flow_config_cli_and_hard_stop",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "configure-flow:dry_run_preview_and_interactive_prompting",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "configure-flow:subagent_roles_playbooks_and_gate_precedence",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "configure-flow:sparse_project_overrides_and_reset",
+            "passed": true
+          },
+          {
+            "missing_patterns": [],
+            "name": "configure-flow:docs_templates_and_git_discipline",
             "passed": true
           }
         ],
@@ -191,21 +221,21 @@
         "passed": true
       }
     },
-    "total_checks": 33
+    "total_checks": 38
   },
   "schema_version": "1.0",
   "surface_1_skills": {
-    "cross_skill_overlap_ratio": 0.054036,
+    "cross_skill_overlap_ratio": 0.053791,
     "cross_skill_shared_shingles": 403,
-    "cross_skill_union_shingles": 7458,
+    "cross_skill_union_shingles": 7492,
     "files": [
       {
-        "bytes": 36760,
-        "chars": 36658,
-        "est_tokens": 12148,
-        "intra_file_duplication_ratio": 0.068259,
+        "bytes": 37016,
+        "chars": 36914,
+        "est_tokens": 12232,
+        "intra_file_duplication_ratio": 0.068182,
         "kind": "skill",
-        "lines": 225,
+        "lines": 226,
         "path": "skills/apply-flow/SKILL.md",
         "sections": [
           {
@@ -233,12 +263,12 @@
             "words": 384
           },
           {
-            "bytes": 1547,
-            "chars": 1545,
-            "est_tokens": 490,
+            "bytes": 1803,
+            "chars": 1801,
+            "est_tokens": 574,
             "heading": "Flow Config Policy",
-            "lines": 7,
-            "words": 183
+            "lines": 8,
+            "words": 208
           },
           {
             "bytes": 1301,
@@ -330,9 +360,72 @@
           }
         ],
         "skill": "apply-flow",
-        "total_shingles": 5025,
-        "unique_shingles": 4822,
-        "words": 4456
+        "total_shingles": 5060,
+        "unique_shingles": 4856,
+        "words": 4481
+      },
+      {
+        "bytes": 10526,
+        "chars": 10520,
+        "est_tokens": 3433,
+        "intra_file_duplication_ratio": 0.028063,
+        "kind": "skill",
+        "lines": 90,
+        "path": "skills/configure-flow/SKILL.md",
+        "sections": [
+          {
+            "bytes": 399,
+            "chars": 399,
+            "est_tokens": 119,
+            "heading": "(preamble)",
+            "lines": 12,
+            "words": 44
+          },
+          {
+            "bytes": 1782,
+            "chars": 1782,
+            "est_tokens": 569,
+            "heading": "Overview & CLI Discovery",
+            "lines": 14,
+            "words": 221
+          },
+          {
+            "bytes": 1732,
+            "chars": 1728,
+            "est_tokens": 532,
+            "heading": "Interactive Prompting & Guardrails",
+            "lines": 10,
+            "words": 221
+          },
+          {
+            "bytes": 4457,
+            "chars": 4457,
+            "est_tokens": 1486,
+            "heading": "Workflow",
+            "lines": 33,
+            "words": 538
+          },
+          {
+            "bytes": 1142,
+            "chars": 1142,
+            "est_tokens": 407,
+            "heading": "Quick Command Reference",
+            "lines": 13,
+            "words": 143
+          },
+          {
+            "bytes": 1014,
+            "chars": 1012,
+            "est_tokens": 320,
+            "heading": "Red Flags \u2014 STOP Immediately",
+            "lines": 8,
+            "words": 134
+          }
+        ],
+        "skill": "configure-flow",
+        "total_shingles": 1461,
+        "unique_shingles": 1439,
+        "words": 1301
       },
       {
         "bytes": 9514,
@@ -612,10 +705,10 @@
         "words": 2851
       }
     ],
-    "total_bytes": 79714,
-    "total_chars": 79519,
-    "total_est_tokens": 26791,
-    "total_lines": 669
+    "total_bytes": 90496,
+    "total_chars": 90295,
+    "total_est_tokens": 30308,
+    "total_lines": 760
   },
   "surface_2_cli": {
     "static_lifecycle_command_refs": 33,
@@ -627,6 +720,13 @@
           "openspec_status": 1,
           "openspec_validate": 8,
           "total": 16
+        },
+        "configure-flow": {
+          "decisions_validate": 0,
+          "openspec_list": 0,
+          "openspec_status": 0,
+          "openspec_validate": 0,
+          "total": 0
         },
         "configure-models": {
           "decisions_validate": 0,

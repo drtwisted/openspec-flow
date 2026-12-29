@@ -637,6 +637,106 @@ _PLAN_ROADMAP_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]]
     ),
 )
 
+_CONFIGURE_FLOW_ANCHORS: tuple[tuple[str, tuple[tuple[str, re.Pattern[str]], ...]], ...] = (
+    (
+        "flow_config_cli_and_hard_stop",
+        (
+            ("flow_config.py / $FLOW_CONFIG_CLI reference", re.compile(r"(?:flow_config\.py|\$FLOW_CONFIG_CLI)")),
+            ("show --layers subcommand", re.compile(r"\bshow\s+--layers\b")),
+            ("resolve subcommand", re.compile(r"\bresolve\b")),
+            ("init subcommand", re.compile(r"\binit\b")),
+            ("set subcommand", re.compile(r"`set\b|\bset\s+--")),
+            ("unset subcommand", re.compile(r"\bunset\b")),
+            ("reset subcommand", re.compile(r"\breset\b")),
+            ("validate subcommand", re.compile(r"\bvalidate\b")),
+            ("detect-docs subcommand", re.compile(r"\bdetect-docs\b")),
+            ("HARD STOP trigger", re.compile(r"HARD STOP", re.IGNORECASE)),
+            (
+                "invalid YAML file:line diagnostic",
+                re.compile(r"(?:malformed\s+YAML|invalid\s+active\s+YAML)[^\n]*file:line", re.IGNORECASE),
+            ),
+            (
+                "never hand-edit YAML bypass",
+                re.compile(r"Never\s+hand-edit\s+YAML\s+to\s+bypass\s+the\s+CLI", re.IGNORECASE),
+            ),
+        ),
+    ),
+    (
+        "dry_run_preview_and_interactive_prompting",
+        (
+            ("mandatory --dry-run preview rule", re.compile(r"--dry-run")),
+            (
+                "native interactive question tool preference",
+                re.compile(r"ask_question[^\n]*AskUserQuestion[^\n]*question[^\n]*request_user_input"),
+            ),
+            ("plain-text fallback", re.compile(r"plain-text\s+fallback", re.IGNORECASE)),
+            ("post-confirmation non-echo rule", _NO_REPRINT_RE),
+        ),
+    ),
+    (
+        "subagent_roles_playbooks_and_gate_precedence",
+        (
+            (
+                "canonical roles (all, implementer, doc_writer, verifier)",
+                re.compile(r"`?all`?\s*[,/]\s*`?implementer`?\s*[,/]\s*`?doc_writer`?\s*[,/]\s*(?:and\s+)?`?verifier`?"),
+            ),
+            ("Markdown playbook default path", re.compile(r"openspec/instructions/")),
+            (
+                "layer-aware path-safety boundaries",
+                re.compile(r"layer-aware\s+path-safety\s+boundaries", re.IGNORECASE),
+            ),
+            (
+                "path-safety traversal/symlink rejection",
+                re.compile(r"reject[^\n]*\.\.[^\n]*symlinks\s+escaping", re.IGNORECASE),
+            ),
+            (
+                "explicit gate precedence rule",
+                re.compile(r"gate\s+precedence[^\n]*MUST\s+NOT\s+weaken\s+mandatory[^\n]*gates", re.IGNORECASE),
+            ),
+            (
+                "end-user-only manual override guidance",
+                re.compile(r"end-user-only[^\n]*subagents\.doc_writer[^\n]*template_path", re.IGNORECASE),
+            ),
+        ),
+    ),
+    (
+        "sparse_project_overrides_and_reset",
+        (
+            (
+                "user-global flow-config path",
+                re.compile(r"~/\.config/openspec-flow/flow-config\.yaml"),
+            ),
+            (
+                "sparse project override path",
+                re.compile(r"openspec/flow-config\.yaml"),
+            ),
+            (
+                "unset clean removal guidance",
+                re.compile(r"\bunset\b[^\n]*--project", re.IGNORECASE),
+            ),
+            (
+                "reset clean removal guidance",
+                re.compile(r"\breset\b[^\n]*--project", re.IGNORECASE),
+            ),
+        ),
+    ),
+    (
+        "docs_templates_and_git_discipline",
+        (
+            ("docs.* setting reference", re.compile(r"\bdocs\.\*")),
+            ("detect-docs template workflow", re.compile(r"\bdetect-docs\b")),
+            (
+                "leave project files uncommitted by default",
+                re.compile(r"uncommitted\s+by\s+default", re.IGNORECASE),
+            ),
+            (
+                "no auto-commit git discipline",
+                re.compile(r"Never\s+run\s+`?git\s+add`?\s+or\s+`?git\s+commit`?", re.IGNORECASE),
+            ),
+        ),
+    ),
+)
+
 
 def estimate_tokens(text: str) -> int:
     """Estimate token count deterministically using calibrated stdlib regex chunking."""
@@ -1139,12 +1239,13 @@ def analyze_surface_4_gates(skill_sections: dict[str, list[dict[str, Any]]]) -> 
 
 
 def evaluate_effectiveness_invariants(skill_texts: dict[str, str]) -> dict[str, Any]:
-    """Verify mandatory workflow safety and clarity anchors across apply-flow, plan-waves, configure-models, and plan-roadmap."""
+    """Verify mandatory workflow safety and clarity anchors across apply-flow, plan-waves, configure-models, plan-roadmap, and configure-flow."""
     anchor_suites = {
         "apply-flow": _APPLY_FLOW_ANCHORS,
         "plan-waves": _PLAN_WAVES_ANCHORS,
         "configure-models": _CONFIGURE_MODELS_ANCHORS,
         "plan-roadmap": _PLAN_ROADMAP_ANCHORS,
+        "configure-flow": _CONFIGURE_FLOW_ANCHORS,
     }
 
     skills_out: dict[str, Any] = {}
