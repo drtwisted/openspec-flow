@@ -5,6 +5,12 @@
 version: 1
 
 docs:
+  capture: implicit
   manual_dir: docs/manual
   template_path: openspec/docs-template.md
   index_file: INDEX.md
+
+subagents:
+  doc_writer:
+    instructions:
+      - "Show multi-harness invocation examples (Claude Code, OpenCode, Codex, Antigravity) and explicit python3 CLI commands for user-facing scripts, keeping internal helper functions and private implementation details out of the manual."
