@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-29
+
+### Added
+
+- **configure-flow:** add interactive configure-flow skill and apply-flow cross-link (5ceca48)
+- **apply-flow:** inject flow-config role instructions and manual guardrails (9042823)
+- **flow-config:** add end-user-only audience guidance to detect-docs templates (4eae38e)
+- **flow-config:** add canonical subagent role instructions schema and CLI (29d2f8e)
+
+### Documentation
+
+- **openspec:** sync wave-execution-autonomy capability to main specs (f0f3bc8)
+- **openspec:** sync token-footprint-benchmarking capability to main specs (94934e7)
+- **openspec:** sync wave-execution-autonomy capability to main specs (d2e5186)
+- **manual:** document configure-flow skill in README and User's Manual (48cabf7)
+- **openspec:** sync interactive-flow-configuration capability to main specs (75d5f6b)
+- **openspec:** plan epic-6-configure-flow-wave-1-configure-flow-skill (6a1d011)
+- **openspec:** plan epic-6-configure-flow (d2ca9bf)
+- **openspec:** sync wave-execution-autonomy capability to main specs (68749ec)
+- **openspec:** sync token-footprint-benchmarking capability to main specs (1e70d67)
+- **openspec:** sync wave-execution-autonomy capability to main specs (1b40539)
+- **manual:** document apply-flow role instructions and end-user guardrails (3f4e145)
+- **openspec:** sync subagent-role-instructions capability to main specs (90aee23)
+- **openspec:** plan epic-5-subagent-instructions-wave-2-apply-flow-and-manual-guardrails (3f9e209)
+- **openspec:** sync flow-config-and-user-manual capability to main specs (24567fe)
+- **manual:** document end-user-only starter templates in flow-config guide (d9cb0e6)
+- **openspec:** sync flow-config-and-user-manual capability to main specs (2acef9f)
+- **manual:** adopt greenfield User's Manual layout and document flow-config (543cfda)
+- **openspec:** plan epic-5-subagent-instructions-wave-1-flow-config-and-template (3f3b600)
+- **openspec:** plan epic-5-subagent-instructions (f671ac6)
+
 ## [0.3.0] - 2026-12-27
 
 ### Breaking Changes

@@ -1,6 +1,6 @@
 {
   "name": "openspec-flow",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Autonomous OpenSpec Tier 0 roadmap planning (plan-roadmap), epic/wave planning, decision-tracked change and phase execution, configurable model routing, and interactive flow configuration skills.",
   "author": {
     "name": "OpenSpec Flow Maintainers"
